@@ -146,6 +146,9 @@ class LawnchairIconProvider @Inject constructor(
         val componentName = resolveComponentName(info, appInfo, user)
 
         var iconEntry: IconEntry? = null
+        val componentKey = componentName?.let { ComponentKey(it, user) }
+        val hasOverride = componentKey != null && overrideRepo.overridesMap.containsKey(componentKey)
+
         if (componentName != null) {
             iconEntry = resolveIconEntry(componentName, user)
         }
@@ -158,6 +161,10 @@ class LawnchairIconProvider @Inject constructor(
         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
         val systemIcon = super.getIcon(info, appInfo, iconDpi)
         val baseIcon = iconPackIcon ?: systemIcon
+
+        if (hasOverride) {
+            return baseIcon
+        }
 
         if (prefs.forceIconMonochrome.get() && baseIcon !is ClockDrawableWrapper) {
             return iconPackIcon?.let {
