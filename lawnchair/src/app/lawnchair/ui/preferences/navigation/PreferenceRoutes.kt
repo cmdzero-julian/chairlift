@@ -68,6 +68,11 @@ data class Search(val selectedId: SearchRoute = SearchRoute.DOCK_SEARCH) :
 }
 
 @Serializable
+data object Spotlight : PreferenceRootRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/spotlight"
+}
+
+@Serializable
 data object Folders : PreferenceRootRoute, PreferenceDeepLink {
     override val deepLink = "$URI/folders"
 }
