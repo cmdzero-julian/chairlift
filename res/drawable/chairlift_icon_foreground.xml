@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Chairlift cable -->
+    <path
+        android:pathData="M24,44 L84,28"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round" />
+    <!-- Hanger rod -->
+    <path
+        android:pathData="M54,36 L54,52"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+    <!-- Minimalist chair silhouette -->
+    <path
+        android:pathData="M41,52 L41,65 L67,65 M41,65 L41,72 M67,65 L67,72 M45,52 L63,52"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Subtle mountain ridge -->
+    <path
+        android:pathData="M22,82 L44,64 L58,76 L70,66 L86,82"
+        android:strokeColor="#80FFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
