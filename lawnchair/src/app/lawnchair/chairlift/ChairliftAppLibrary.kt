@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,23 +58,12 @@ fun ChairliftAppLibrary(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var searchQuery by remember { mutableStateOf("") }
     var expandedCategory by remember { mutableStateOf<Pair<String, List<AppInfo>>?>(null) }
 
     val categories = remember(apps, context) {
         categorizeAppsWithSystemAndGoogle(apps, context)
             .entries
             .sortedByDescending { it.value.size }
-    }
-
-    val filteredApps = remember(apps, searchQuery) {
-        if (searchQuery.isBlank()) {
-            emptyList()
-        } else {
-            apps.filter {
-                it.title?.toString()?.contains(searchQuery.trim(), ignoreCase = true) == true
-            }.sortedBy { it.title?.toString()?.lowercase() }
-        }
     }
 
     val columns = if (style.isUnfolded) style.columnsUnfolded else style.columnsFolded
@@ -100,125 +88,83 @@ fun ChairliftAppLibrary(
                 .fillMaxSize()
                 .padding(top = style.topPaddingDp.dp, start = if (style.isUnfolded) 28.dp else 16.dp, end = if (style.isUnfolded) 28.dp else 16.dp),
         ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("App Library") },
-                singleLine = true,
-                shape = RoundedCornerShape(style.cornerRadiusDp.coerceAtLeast(16).dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (searchQuery.isNotBlank()) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns.coerceAtLeast(1)),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(filteredApps) { app ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns.coerceAtLeast(1)),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
+            ) {
+                items(categories, key = { it.key }) { (categoryName, categoryApps) ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .aspectRatio(1f)
                                 .clip(cardShape)
                                 .background(cardBrush)
                                 .border(width = 1.dp, brush = frostedBorder, shape = cardShape)
-                                .clickable { onLaunchApp(app) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .clickable { expandedCategory = categoryName to categoryApps }
+                                .padding(12.dp),
                         ) {
-                            ChairliftAppIcon(app = app, sizeDp = 36)
-                            Text(
-                                text = app.title?.toString().orEmpty(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns.coerceAtLeast(1)),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
-                ) {
-                    items(categories, key = { it.key }) { (categoryName, categoryApps) ->
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f)
-                                    .clip(cardShape)
-                                    .background(cardBrush)
-                                    .border(width = 1.dp, brush = frostedBorder, shape = cardShape)
-                                    .clickable { expandedCategory = categoryName to categoryApps }
-                                    .padding(12.dp),
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxSize(),
                             ) {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxSize(),
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
                                 ) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    CategoryAppTile(
+                                        app = categoryApps.getOrNull(0),
+                                        onLaunch = onLaunchApp,
+                                        modifier = Modifier.weight(1f).fillMaxSize(),
+                                    )
+                                    CategoryAppTile(
+                                        app = categoryApps.getOrNull(1),
+                                        onLaunch = onLaunchApp,
+                                        modifier = Modifier.weight(1f).fillMaxSize(),
+                                    )
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                ) {
+                                    CategoryAppTile(
+                                        app = categoryApps.getOrNull(2),
+                                        onLaunch = onLaunchApp,
+                                        modifier = Modifier.weight(1f).fillMaxSize(),
+                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color.White.copy(alpha = 0.08f))
+                                            .clickable { expandedCategory = categoryName to categoryApps },
                                     ) {
-                                        CategoryAppTile(
-                                            app = categoryApps.getOrNull(0),
-                                            onLaunch = onLaunchApp,
-                                            modifier = Modifier.weight(1f).fillMaxSize(),
+                                        Text(
+                                            text = if (categoryApps.size > 3) "+${categoryApps.size - 3}" else "",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White.copy(alpha = 0.92f),
                                         )
-                                        CategoryAppTile(
-                                            app = categoryApps.getOrNull(1),
-                                            onLaunch = onLaunchApp,
-                                            modifier = Modifier.weight(1f).fillMaxSize(),
-                                        )
-                                    }
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                                    ) {
-                                        CategoryAppTile(
-                                            app = categoryApps.getOrNull(2),
-                                            onLaunch = onLaunchApp,
-                                            modifier = Modifier.weight(1f).fillMaxSize(),
-                                        )
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxSize()
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(Color.White.copy(alpha = 0.08f))
-                                                .clickable { expandedCategory = categoryName to categoryApps },
-                                        ) {
-                                            Text(
-                                                text = if (categoryApps.size > 3) "+${categoryApps.size - 3}" else "",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = Color.White.copy(alpha = 0.92f),
-                                            )
-                                        }
                                     }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = categoryName,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = Color.White.copy(alpha = 0.92f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                         }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = categoryName,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.92f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
