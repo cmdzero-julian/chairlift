@@ -185,7 +185,8 @@ class PreferenceManager @Inject constructor(
     val hotseatBGVerticalInsetBottom = IntPref("pref_hotseatBGVRinsetBottom", 8, recreate)
 
     val hotseatBGAlpha = IntPref("pref_hotseatBGTransparency", 45, recreate)
-
+    val hotseatBGBlur = IntPref("pref_hotseatBGBlur", 0, recreate)
+    
     val enableWallpaperBlur = BoolPref("pref_enableWallpaperBlur", true, recreate)
     val wallpaperBlur = IntPref("pref_wallpaperBlur", 32, recreate)
     val wallpaperBlurFactorThreshold = FloatPref("pref_wallpaperBlurFactor", 3.0F, recreate)
