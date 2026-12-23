@@ -31,6 +31,7 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -221,10 +222,26 @@ public class Hotseat extends FrameLayout implements Insettable {
                 TypedValue.COMPLEX_UNIT_DIP,
                 cornerRadiusDp,
                 getResources().getDisplayMetrics());
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(finalColor);
-        background.setCornerRadius(cornerRadius);
-        InsetDrawable bg = new InsetDrawable(background,
+        int topAlpha = Math.min(255, alphaValue + 32);
+        int bottomAlpha = Math.max(0, alphaValue - 8);
+        int topColor = Color.argb(topAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor));
+        int bottomColor = Color.argb(bottomAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor));
+        int strokeWidthPx = Math.max(1, (int) TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 1f, getResources().getDisplayMetrics()));
+
+        GradientDrawable glassFill = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] { topColor, bottomColor });
+        glassFill.setCornerRadius(cornerRadius);
+        glassFill.setStroke(strokeWidthPx, Color.argb(66, 255, 255, 255));
+
+        GradientDrawable topSheen = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] { Color.argb(46, 255, 255, 255), Color.argb(0, 255, 255, 255) });
+        topSheen.setCornerRadius(cornerRadius);
+
+        LayerDrawable glassLayer = new LayerDrawable(new android.graphics.drawable.Drawable[] { glassFill, topSheen });
+        InsetDrawable bg = new InsetDrawable(glassLayer,
                 insetHorizontalLeft, insetVerticalTop, insetHorizontalRight, insetVerticalBottom);
         setBackground(bg);
     }
