@@ -74,6 +74,52 @@ fun AppDrawerPreferences(
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
     ) {
+        val appLibraryAdapter = prefs.chairliftAppLibraryEnabled.getAdapter()
+        PreferenceGroup(heading = stringResource(id = R.string.chairlift_app_library_heading)) {
+            SwitchPreference(
+                adapter = appLibraryAdapter,
+                label = stringResource(id = R.string.chairlift_app_library_enabled),
+            )
+            ExpandAndShrink(visible = appLibraryAdapter.state.value) {
+                SwitchPreference(
+                    adapter = prefs.chairliftDisableSwipeUpDrawer.getAdapter(),
+                    label = stringResource(id = R.string.chairlift_app_library_disable_swipe_up),
+                )
+                SliderPreference(
+                    label = stringResource(id = R.string.chairlift_app_library_corner_radius),
+                    adapter = prefs.chairliftAppLibraryCornerRadius.getAdapter(),
+                    step = 2,
+                    valueRange = 0..48,
+                    showUnit = "dp",
+                )
+                SliderPreference(
+                    label = stringResource(id = R.string.chairlift_app_library_opacity),
+                    adapter = prefs.chairliftAppLibraryOpacity.getAdapter(),
+                    step = 5,
+                    valueRange = 10..100,
+                    showUnit = "%",
+                )
+                SliderPreference(
+                    label = stringResource(id = R.string.chairlift_app_library_top_padding),
+                    adapter = prefs.chairliftAppLibraryTopPadding.getAdapter(),
+                    step = 4,
+                    valueRange = 0..120,
+                    showUnit = "dp",
+                )
+                SliderPreference(
+                    label = stringResource(id = R.string.chairlift_app_library_columns_folded),
+                    adapter = prefs.chairliftAppLibraryColumnsFolded.getAdapter(),
+                    step = 1,
+                    valueRange = 1..3,
+                )
+                SliderPreference(
+                    label = stringResource(id = R.string.chairlift_app_library_columns_unfolded),
+                    adapter = prefs.chairliftAppLibraryColumnsUnfolded.getAdapter(),
+                    step = 1,
+                    valueRange = 2..5,
+                )
+            }
+        }
         val drawerListAdapter = prefs.drawerList.getAdapter()
         Column {
             DrawerLayoutPreference(drawerListAdapter)
