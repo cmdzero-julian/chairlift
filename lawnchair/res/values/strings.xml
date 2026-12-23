@@ -1111,4 +1111,14 @@
     <string name="lawnchair_action_failed">Failed to trigger action</string>
 
     <string name="please_wait">Please wait…</string>
+
+    <!-- Chairlift App Library -->
+    <string name="chairlift_app_library_heading">Chairlift App Library</string>
+    <string name="chairlift_app_library_enabled">Far-right App Library page</string>
+    <string name="chairlift_app_library_disable_swipe_up">Disable swipe-up app drawer</string>
+    <string name="chairlift_app_library_corner_radius">Card corner radius</string>
+    <string name="chairlift_app_library_opacity">Card opacity</string>
+    <string name="chairlift_app_library_top_padding">Top placement offset</string>
+    <string name="chairlift_app_library_columns_folded">Columns (folded cover screen)</string>
+    <string name="chairlift_app_library_columns_unfolded">Columns (unfolded inner screen)</string>
 </resources>
