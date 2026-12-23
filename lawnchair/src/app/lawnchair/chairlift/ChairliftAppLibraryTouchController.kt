@@ -27,6 +27,11 @@ class ChairliftAppLibraryTouchController(
     private val launcher: LawnchairLauncher,
 ) : TouchController {
 
+    companion object {
+        @Volatile
+        var isAppLibraryOpen: Boolean = false
+    }
+
     private val prefs = PreferenceManager.getInstance(launcher)
     private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop
     private val minFlingVelocity = ViewConfiguration.get(launcher).scaledMinimumFlingVelocity
@@ -129,8 +134,12 @@ class ChairliftAppLibraryTouchController(
                 velocityTracker?.addMovement(ev)
                 val dx = ev.x - downX
                 val dy = ev.y - downY
-                val mostlyHorizontal = abs(dx) > touchSlop && abs(dx) > abs(dy) * 1.25f
-                if (mostlyHorizontal && ((isOpen && dx > 0) || (!isOpen && dx < 0))) {
+                val shouldIntercept = if (isOpen) {
+                    dx > touchSlop * 2 && abs(dx) > abs(dy) * 1.5f
+                } else {
+                    dx < -touchSlop && abs(dx) > abs(dy) * 1.25f
+                }
+                if (shouldIntercept) {
                     val panel = ensurePanel()
                     refreshData()
                     panel.animate().cancel()
@@ -160,6 +169,7 @@ class ChairliftAppLibraryTouchController(
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.x - downX
                 panel.translationX = (startTranslationX + dx).coerceIn(0f, width)
+                launcher.workspace?.translationX = panel.translationX - width
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 velocityTracker?.computeCurrentVelocity(1000)
@@ -181,16 +191,22 @@ class ChairliftAppLibraryTouchController(
 
     private fun animatePanel(open: Boolean) {
         val panel = ensurePanel()
-        val target = if (open) 0f else screenWidth()
+        val width = screenWidth()
+        val target = if (open) 0f else width
         isOpen = open
+        isAppLibraryOpen = open
         panel.visibility = View.VISIBLE
         panel.animate()
             .translationX(target)
             .setDuration(220L)
             .setInterpolator(DecelerateInterpolator(1.6f))
+            .setUpdateListener {
+                launcher.workspace?.translationX = panel.translationX - width
+            }
             .withEndAction {
                 if (!open) {
                     panel.visibility = View.GONE
+                    launcher.workspace?.translationX = 0f
                 }
             }
             .start()
