@@ -222,8 +222,8 @@ public class Hotseat extends FrameLayout implements Insettable {
                 TypedValue.COMPLEX_UNIT_DIP,
                 cornerRadiusDp,
                 getResources().getDisplayMetrics());
-        int topAlpha = Math.min(255, alphaValue + 32);
-        int bottomAlpha = Math.max(0, alphaValue - 8);
+        int topAlpha = Math.min(255, alphaValue + 18);
+        int bottomAlpha = Math.max(0, alphaValue - 10);
         int topColor = Color.argb(topAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor));
         int bottomColor = Color.argb(bottomAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor));
         int strokeWidthPx = Math.max(1, (int) TypedValue.applyDimension(
@@ -233,11 +233,11 @@ public class Hotseat extends FrameLayout implements Insettable {
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] { topColor, bottomColor });
         glassFill.setCornerRadius(cornerRadius);
-        glassFill.setStroke(strokeWidthPx, Color.argb(66, 255, 255, 255));
+        glassFill.setStroke(strokeWidthPx, Color.argb(24, 255, 255, 255));
 
         GradientDrawable topSheen = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { Color.argb(46, 255, 255, 255), Color.argb(0, 255, 255, 255) });
+                new int[] { Color.argb(22, 255, 255, 255), Color.argb(0, 255, 255, 255) });
         topSheen.setCornerRadius(cornerRadius);
 
         LayerDrawable glassLayer = new LayerDrawable(new android.graphics.drawable.Drawable[] { glassFill, topSheen });
