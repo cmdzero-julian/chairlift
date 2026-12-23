@@ -1,0 +1,27 @@
+name: Build Chairlift APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 16-dev
+
+jobs:
+  build-chairlift-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Chairlift Debug APK
+        run: ./gradlew assembleLawnWithQuickstepGithubDebug
+      - name: Upload Chairlift APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chairlift-debug-apk
+          path: build/outputs/apk/**/*.apk
