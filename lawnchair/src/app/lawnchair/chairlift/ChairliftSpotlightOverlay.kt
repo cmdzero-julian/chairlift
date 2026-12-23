@@ -109,7 +109,7 @@ object ChairliftSpotlightOverlay {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            setBackgroundColor(AndroidColor.argb(120, 0, 0, 0))
+            setBackgroundColor(AndroidColor.TRANSPARENT)
             isFocusableInTouchMode = true
             visibility = View.GONE
             setOnKeyListener { _, keyCode, event ->
