@@ -191,6 +191,15 @@ class PreferenceManager @Inject constructor(
     val wallpaperBlurFactorThreshold = FloatPref("pref_wallpaperBlurFactor", 3.0F, recreate)
 
     val drawerList = BoolPref("pref_drawerList", true, recreate)
+
+    // Chairlift: Fold-centric far-right iOS App Library (editable shape, opacity, placement)
+    val chairliftAppLibraryEnabled = BoolPref("pref_chairlift_app_library_enabled", true, recreate)
+    val chairliftDisableSwipeUpDrawer = BoolPref("pref_chairlift_disable_swipe_up_drawer", true, recreate)
+    val chairliftAppLibraryCornerRadius = IntPref("pref_chairlift_app_library_corner_radius", 24, recreate)
+    val chairliftAppLibraryOpacity = IntPref("pref_chairlift_app_library_opacity", 55, recreate)
+    val chairliftAppLibraryTopPadding = IntPref("pref_chairlift_app_library_top_padding", 24, recreate)
+    val chairliftAppLibraryColumnsFolded = IntPref("pref_chairlift_app_library_columns_folded", 2, recreate)
+    val chairliftAppLibraryColumnsUnfolded = IntPref("pref_chairlift_app_library_columns_unfolded", 3, recreate)
     val folderApps = BoolPref("pref_hideFolderApps", true, reloadGrid)
     val hideSingleAppFolders = BoolPref("pref_hideSingleAppFolders", true, reloadGrid)
 
