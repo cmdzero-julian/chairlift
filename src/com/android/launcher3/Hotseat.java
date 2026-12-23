@@ -205,7 +205,12 @@ public class Hotseat extends FrameLayout implements Insettable {
     }
 
     private void setUpBackground() {
-        if(!preferenceManager.getHotseatBG().get()) return;
+        setBackground(null);
+        View target = mIconsContainer != null ? mIconsContainer : this;
+        if (!preferenceManager.getHotseatBG().get()) {
+            target.setBackground(null);
+            return;
+        }
 
         var bgColor = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHotseatBackgroundColor());
         var transparency = preferenceManager.getHotseatBGAlpha().get();
@@ -222,28 +227,22 @@ public class Hotseat extends FrameLayout implements Insettable {
                 TypedValue.COMPLEX_UNIT_DIP,
                 cornerRadiusDp,
                 getResources().getDisplayMetrics());
-        int topAlpha = Math.min(255, alphaValue + 18);
-        int bottomAlpha = Math.max(0, alphaValue - 10);
-        int topColor = Color.argb(topAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor));
-        int bottomColor = Color.argb(bottomAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor));
-        int strokeWidthPx = Math.max(1, (int) TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, 1f, getResources().getDisplayMetrics()));
-
-        GradientDrawable glassFill = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { topColor, bottomColor });
-        glassFill.setCornerRadius(cornerRadius);
-        glassFill.setStroke(strokeWidthPx, Color.argb(24, 255, 255, 255));
-
-        GradientDrawable topSheen = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { Color.argb(22, 255, 255, 255), Color.argb(0, 255, 255, 255) });
-        topSheen.setCornerRadius(cornerRadius);
-
-        LayerDrawable glassLayer = new LayerDrawable(new android.graphics.drawable.Drawable[] { glassFill, topSheen });
-        InsetDrawable bg = new InsetDrawable(glassLayer,
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(finalColor);
+        background.setCornerRadius(cornerRadius);
+        InsetDrawable bg = new InsetDrawable(background,
                 insetHorizontalLeft, insetVerticalTop, insetHorizontalRight, insetVerticalBottom);
-        setBackground(bg);
+        target.setBackground(bg);
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            int blurRadius = preferenceManager.getHotseatBGBlur().get();
+            if (blurRadius > 0) {
+                target.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                        blurRadius, blurRadius, android.graphics.Shader.TileMode.CLAMP));
+            } else {
+                target.setRenderEffect(null);
+            }
+        }
     }
 
     /** Provides translation X for hotseat icons for the channel. */
