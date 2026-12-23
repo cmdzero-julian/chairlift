@@ -98,7 +98,7 @@ fun ChairliftAppLibrary(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = style.topPaddingDp.dp, start = 16.dp, end = 16.dp),
+                .padding(top = style.topPaddingDp.dp, start = if (style.isUnfolded) 28.dp else 16.dp, end = if (style.isUnfolded) 28.dp else 16.dp),
         ) {
             OutlinedTextField(
                 value = searchQuery,
@@ -144,8 +144,8 @@ fun ChairliftAppLibrary(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns.coerceAtLeast(1)),
                     contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
                 ) {
                     items(categories, key = { it.key }) { (categoryName, categoryApps) ->
                         Column(
