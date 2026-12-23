@@ -85,6 +85,7 @@ import app.lawnchair.ui.preferences.navigation.PreferenceRootRoute
 import app.lawnchair.ui.preferences.navigation.Quickstep
 import app.lawnchair.ui.preferences.navigation.Search
 import app.lawnchair.ui.preferences.navigation.Smartspace
+import app.lawnchair.ui.preferences.navigation.Spotlight
 import app.lawnchair.ui.util.addIf
 import app.lawnchair.util.isDefaultLauncher
 import app.lawnchair.util.restartLauncher
@@ -184,6 +185,13 @@ fun PreferencesDashboard(
                 isSelected = currentRoute is Search,
             )
 
+            PreferenceCategory(
+                label = "Spotlight",
+                description = "Appearance and search sources",
+                iconResource = R.drawable.ic_search,
+                onNavigate = { onNavigate(Spotlight) },
+                isSelected = currentRoute is Spotlight,
+            )
             PreferenceCategory(
                 label = stringResource(R.string.folders_label),
                 description = stringResource(R.string.folders_description),
