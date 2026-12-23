@@ -110,6 +110,13 @@ fun HotseatBackgroundSettings(prefs: PreferenceManager, prefs2: PreferenceManage
             showUnit = "%",
         )
         SliderPreference(
+            label = "Background blur",
+            adapter = prefs.hotseatBGBlur.getAdapter(),
+            step = 2,
+            valueRange = 0..60,
+            showUnit = "dp",
+        )
+        SliderPreference(
             label = stringResource(id = R.string.hotseat_bg_horizontal_inset_left),
             adapter = prefs.hotseatBGHorizontalInsetLeft.getAdapter(),
             step = 5,
