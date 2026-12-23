@@ -54,6 +54,7 @@ import app.lawnchair.ui.preferences.destinations.SelectAppsForDrawerFolder
 import app.lawnchair.ui.preferences.destinations.SelectIconPreference
 import app.lawnchair.ui.preferences.destinations.ShapePreference
 import app.lawnchair.ui.preferences.destinations.SmartspacePreferences
+import app.lawnchair.ui.preferences.destinations.SpotlightPreferences
 import app.lawnchair.ui.preferences.destinations.icons.AdvancedIconPreferences
 import app.lawnchair.ui.preferences.destinations.icons.IconPackPreferences
 import app.lawnchair.ui.preferences.destinations.icons.ThemedIconsPreferences
@@ -183,6 +184,9 @@ fun PreferenceNavigation(
             val route: Search = backStackEntry.toRoute()
             SearchPreferences(currentTab = route.selectedId)
         }
+        composable<Spotlight>(
+            deepLinks = getDeepLink(Spotlight),
+        ) { SpotlightPreferences() }
         composable<SearchProviderPreference>(
             deepLinks = getDeepLink(SearchProviderPreference(SearchProviderId.entries.first())),
         ) { backStackEntry ->
