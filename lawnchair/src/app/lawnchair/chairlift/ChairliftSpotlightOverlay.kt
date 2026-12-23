@@ -1,14 +1,12 @@
 package app.lawnchair.chairlift
 
-import android.app.Dialog
 import android.content.Context
 import android.graphics.Color as AndroidColor
-import android.graphics.drawable.ColorDrawable
-import android.os.Build
-import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -38,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,28 +64,62 @@ import com.android.launcher3.model.data.AppInfo
 import kotlin.math.roundToInt
 
 /**
- * Standalone top-down frosted Spotlight Search overlay triggered by home-screen swipe-down.
- * Features filled black search/result bubbles, subtle slide-down entrance animation, and
- * reliable dismissal via swipe-up anywhere, tap outside, Back, or launching an app.
+ * In-launcher pre-warmed top-down Spotlight Search overlay attached directly to launcher.dragLayer.
+ * Closes reliably on swipe-up anywhere, Home bar/button, Back key, tap outside, or app launch.
  */
 object ChairliftSpotlightOverlay {
 
-    private var activeDialog: Dialog? = null
+    private var overlayView: FrameLayout? = null
+    private val openVersion = mutableIntStateOf(0)
+    private val cachedApps = mutableStateOf<List<AppInfo>>(emptyList())
+    private val cornerRadiusState = mutableIntStateOf(24)
+    private val opacityState = mutableIntStateOf(94)
+    private val topPaddingState = mutableIntStateOf(24)
 
     fun show(launcher: LawnchairLauncher) {
-        if (activeDialog?.isShowing == true) return
         val prefs = PreferenceManager.getInstance(launcher)
-        val apps = launcher.appsView.appsStore.apps.toList()
-        val cornerRadiusDp = prefs.chairliftAppLibraryCornerRadius.get()
-        val topPaddingDp = prefs.chairliftAppLibraryTopPadding.get()
+        cachedApps.value = launcher.appsView?.appsStore?.apps?.toList().orEmpty()
+        cornerRadiusState.intValue = prefs.chairliftSpotlightCornerRadius.get()
+        opacityState.intValue = prefs.chairliftSpotlightOpacity.get()
+        topPaddingState.intValue = prefs.chairliftSpotlightTopPadding.get()
 
-        val dialog = Dialog(launcher, android.R.style.Theme_Translucent_NoTitleBar)
-        val dismissCleanly = {
-            dialog.currentFocus?.let { view ->
-                val imm = launcher.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                imm?.hideSoftInputFromWindow(view.windowToken, 0)
+        val container = ensureOverlay(launcher)
+        openVersion.intValue += 1
+        container.visibility = View.VISIBLE
+        container.requestFocus()
+    }
+
+    fun dismiss(launcher: LawnchairLauncher) {
+        val container = overlayView ?: return
+        container.findFocus()?.let { view ->
+            val imm = launcher.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.hideSoftInputFromWindow(view.windowToken, 0)
+        }
+        container.visibility = View.GONE
+    }
+
+    private fun ensureOverlay(launcher: LawnchairLauncher): FrameLayout {
+        val existing = overlayView
+        if (existing != null && existing.parent === launcher.dragLayer) {
+            return existing
+        }
+
+        val container = FrameLayout(launcher).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            setBackgroundColor(AndroidColor.argb(120, 0, 0, 0))
+            isFocusableInTouchMode = true
+            visibility = View.GONE
+            setOnKeyListener { _, keyCode, event ->
+                if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+                    dismiss(launcher)
+                    true
+                } else {
+                    false
+                }
             }
-            dialog.dismiss()
         }
 
         val composeView = ComposeView(launcher).apply {
@@ -94,56 +127,50 @@ object ChairliftSpotlightOverlay {
             setViewTreeSavedStateRegistryOwner(launcher)
             setContent {
                 ChairliftSpotlightContent(
-                    apps = apps,
-                    cornerRadiusDp = cornerRadiusDp,
-                    topPaddingDp = topPaddingDp,
+                    apps = cachedApps.value,
+                    openKey = openVersion.intValue,
+                    cornerRadiusDp = cornerRadiusState.intValue,
+                    opacityPercent = opacityState.intValue,
+                    topPaddingDp = topPaddingState.intValue,
                     onLaunchApp = { app ->
-                        dismissCleanly()
+                        dismiss(launcher)
                         app.intent?.let { runCatching { launcher.startActivity(it) } }
                     },
-                    onDismiss = dismissCleanly,
+                    onDismiss = { dismiss(launcher) },
                 )
             }
         }
-
-        dialog.setContentView(
+        container.addView(
             composeView,
-            ViewGroup.LayoutParams(
+            FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
-        dialog.window?.apply {
-            setGravity(Gravity.TOP)
-            setBackgroundDrawable(ColorDrawable(AndroidColor.argb(110, 0, 0, 0)))
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                setBackgroundBlurRadius(70)
-            }
-        }
-        dialog.setOnDismissListener { activeDialog = null }
-        activeDialog = dialog
-        dialog.show()
+        launcher.dragLayer.addView(container)
+        overlayView = container
+        return container
     }
 }
 
 @Composable
 private fun ChairliftSpotlightContent(
     apps: List<AppInfo>,
+    openKey: Int,
     cornerRadiusDp: Int,
+    opacityPercent: Int,
     topPaddingDp: Int,
     onLaunchApp: (AppInfo) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
+    var query by remember(openKey) { mutableStateOf("") }
     var dragAccumulatedY by remember { mutableFloatStateOf(0f) }
-    val slideY = remember { Animatable(-80f) }
+    val slideY = remember { Animatable(-90f) }
     val fadeIn = remember { Animatable(0f) }
     val focusRequester = remember { FocusRequester() }
 
     val shape = RoundedCornerShape(cornerRadiusDp.coerceAtLeast(18).dp)
-    val bubbleFill = Color(0xF009090B)
+    val bubbleFill = Color(0xFF09090B).copy(alpha = (opacityPercent.coerceIn(20, 100) / 100f))
     val bubbleBorder = Color.White.copy(alpha = 0.14f)
 
     val results = remember(apps, query) {
@@ -156,23 +183,25 @@ private fun ChairliftSpotlightContent(
         }
     }
 
-    LaunchedEffect(Unit) {
-        slideY.animateTo(0f, animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing))
+    LaunchedEffect(openKey) {
+        slideY.snapTo(-90f)
+        fadeIn.snapTo(0f)
+        slideY.animateTo(0f, animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing))
     }
-    LaunchedEffect(Unit) {
-        fadeIn.animateTo(1f, animationSpec = tween(durationMillis = 160))
+    LaunchedEffect(openKey) {
+        fadeIn.animateTo(1f, animationSpec = tween(durationMillis = 150))
         focusRequester.requestFocus()
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
+            .pointerInput(openKey) {
                 detectVerticalDragGestures(
                     onDragStart = { dragAccumulatedY = 0f },
                     onVerticalDrag = { _, dragAmount ->
                         dragAccumulatedY += dragAmount
-                        if (dragAccumulatedY < -110f) {
+                        if (dragAccumulatedY < -90f) {
                             onDismiss()
                         }
                     },
