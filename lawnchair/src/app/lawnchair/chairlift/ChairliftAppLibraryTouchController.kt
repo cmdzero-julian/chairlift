@@ -10,7 +10,6 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences.PreferenceManager
@@ -86,7 +85,6 @@ class ChairliftAppLibraryTouchController(
         val dialog = Dialog(launcher, android.R.style.Theme_Translucent_NoTitleBar)
         val composeView = ComposeView(launcher).apply {
             setViewTreeLifecycleOwner(launcher)
-            setViewTreeViewModelStoreOwner(launcher)
             setViewTreeSavedStateRegistryOwner(launcher)
             setContent {
                 ChairliftAppLibrary(
