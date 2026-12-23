@@ -1,25 +1,27 @@
 package app.lawnchair.chairlift
 
-import android.app.Dialog
 import android.graphics.Color as AndroidColor
-import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
-import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences.PreferenceManager
 import com.android.launcher3.LauncherState
+import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.util.TouchController
 import kotlin.math.abs
 
 /**
- * Intercepts a left-swipe past the far-right home screen page and opens the
- * blurred frosted-glass Chairlift App Library dialog.
+ * Hosts ChairliftAppLibrary as a pre-warmed right-edge page attached directly to launcher.dragLayer.
+ * Tracks horizontal finger drags at 120Hz from the last home screen page with zero Dialog lag.
  */
 class ChairliftAppLibraryTouchController(
     private val launcher: LawnchairLauncher,
@@ -27,21 +29,89 @@ class ChairliftAppLibraryTouchController(
 
     private val prefs = PreferenceManager.getInstance(launcher)
     private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop
+    private val minFlingVelocity = ViewConfiguration.get(launcher).scaledMinimumFlingVelocity
 
     private var downX = 0f
     private var downY = 0f
+    private var startTranslationX = 0f
     private var tracking = false
-    private var activeDialog: Dialog? = null
+    private var draggingPanel = false
+    private var isOpen = false
+    private var velocityTracker: VelocityTracker? = null
+
+    private var panelContainer: FrameLayout? = null
+    private val cachedApps = mutableStateOf<List<AppInfo>>(emptyList())
+    private val cachedStyle = mutableStateOf(ChairliftAppLibraryStyle())
+
+    private fun ensurePanel(): FrameLayout {
+        panelContainer?.let { return it }
+
+        refreshData()
+
+        val container = FrameLayout(launcher).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            setBackgroundColor(AndroidColor.argb(215, 10, 10, 12))
+            visibility = View.GONE
+            translationX = screenWidth()
+        }
+
+        val composeView = ComposeView(launcher).apply {
+            setViewTreeLifecycleOwner(launcher)
+            setViewTreeSavedStateRegistryOwner(launcher)
+            setContent {
+                ChairliftAppLibrary(
+                    apps = cachedApps.value,
+                    style = cachedStyle.value,
+                    onLaunchApp = { app ->
+                        animatePanel(open = false)
+                        app.intent?.let { runCatching { launcher.startActivity(it) } }
+                    },
+                )
+            }
+        }
+        container.addView(
+            composeView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        launcher.dragLayer.addView(container)
+        panelContainer = container
+        return container
+    }
+
+    private fun refreshData() {
+        val currentApps = launcher.appsView?.appsStore?.apps?.toList().orEmpty()
+        if (currentApps.isNotEmpty()) {
+            cachedApps.value = currentApps
+        }
+        cachedStyle.value = ChairliftAppLibraryStyle(
+            cornerRadiusDp = prefs.chairliftAppLibraryCornerRadius.get(),
+            opacityPercent = prefs.chairliftAppLibraryOpacity.get(),
+            topPaddingDp = prefs.chairliftAppLibraryTopPadding.get(),
+            columnsFolded = prefs.chairliftAppLibraryColumnsFolded.get(),
+            columnsUnfolded = prefs.chairliftAppLibraryColumnsUnfolded.get(),
+            isUnfolded = launcher.deviceProfile.deviceProperties.isTablet,
+        )
+    }
+
+    private fun screenWidth(): Float = launcher.dragLayer.width.takeIf { it > 0 }?.toFloat()
+        ?: launcher.resources.displayMetrics.widthPixels.toFloat()
 
     override fun onControllerInterceptTouchEvent(ev: MotionEvent): Boolean {
         if (!prefs.chairliftAppLibraryEnabled.get()) return false
         if (!launcher.isInState(LauncherState.NORMAL)) return false
-        if (activeDialog?.isShowing == true) return false
 
         val workspace = launcher.workspace ?: return false
         val onLastPage = workspace.currentPage + workspace.panelCount >= workspace.pageCount
-        if (!onLastPage) {
+
+        if (!isOpen && !onLastPage) {
             tracking = false
+            draggingPanel = false
             return false
         }
 
@@ -50,70 +120,79 @@ class ChairliftAppLibraryTouchController(
                 downX = ev.x
                 downY = ev.y
                 tracking = true
+                draggingPanel = false
+                velocityTracker?.recycle()
+                velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!tracking) return false
+                velocityTracker?.addMovement(ev)
                 val dx = ev.x - downX
                 val dy = ev.y - downY
-                if (dx < -touchSlop * 2 && abs(dx) > abs(dy) * 1.5f) {
-                    tracking = false
-                    showAppLibrary()
+                val mostlyHorizontal = abs(dx) > touchSlop && abs(dx) > abs(dy) * 1.25f
+                if (mostlyHorizontal && ((isOpen && dx > 0) || (!isOpen && dx < 0))) {
+                    val panel = ensurePanel()
+                    refreshData()
+                    panel.animate().cancel()
+                    panel.visibility = View.VISIBLE
+                    startTranslationX = if (isOpen) 0f else screenWidth()
+                    draggingPanel = true
                     return true
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 tracking = false
+                draggingPanel = false
+                velocityTracker?.recycle()
+                velocityTracker = null
             }
         }
         return false
     }
 
-    override fun onControllerTouchEvent(ev: MotionEvent): Boolean = true
+    override fun onControllerTouchEvent(ev: MotionEvent): Boolean {
+        if (!draggingPanel) return false
+        val panel = panelContainer ?: return false
+        val width = screenWidth()
 
-    private fun showAppLibrary() {
-        val apps = launcher.appsView.appsStore.apps.toList()
-        val isUnfolded = launcher.deviceProfile.deviceProperties.isTablet
-        val style = ChairliftAppLibraryStyle(
-            cornerRadiusDp = prefs.chairliftAppLibraryCornerRadius.get(),
-            opacityPercent = prefs.chairliftAppLibraryOpacity.get(),
-            topPaddingDp = prefs.chairliftAppLibraryTopPadding.get(),
-            columnsFolded = prefs.chairliftAppLibraryColumnsFolded.get(),
-            columnsUnfolded = prefs.chairliftAppLibraryColumnsUnfolded.get(),
-            isUnfolded = isUnfolded,
-        )
-
-        val dialog = Dialog(launcher, android.R.style.Theme_Translucent_NoTitleBar)
-        val composeView = ComposeView(launcher).apply {
-            setViewTreeLifecycleOwner(launcher)
-            setViewTreeSavedStateRegistryOwner(launcher)
-            setContent {
-                ChairliftAppLibrary(
-                    apps = apps,
-                    style = style,
-                    onLaunchApp = { app ->
-                        dialog.dismiss()
-                        app.intent?.let { runCatching { launcher.startActivity(it) } }
-                    },
-                )
+        velocityTracker?.addMovement(ev)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                val dx = ev.x - downX
+                panel.translationX = (startTranslationX + dx).coerceIn(0f, width)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                velocityTracker?.computeCurrentVelocity(1000)
+                val vx = velocityTracker?.xVelocity ?: 0f
+                val shouldOpen = when {
+                    vx < -minFlingVelocity * 3 -> true
+                    vx > minFlingVelocity * 3 -> false
+                    else -> panel.translationX < width * 0.5f
+                }
+                animatePanel(open = shouldOpen)
+                tracking = false
+                draggingPanel = false
+                velocityTracker?.recycle()
+                velocityTracker = null
             }
         }
+        return true
+    }
 
-        dialog.setContentView(
-            composeView,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            ),
-        )
-        dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(AndroidColor.argb(90, 12, 12, 14)))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                setBackgroundBlurRadius(60)
+    private fun animatePanel(open: Boolean) {
+        val panel = ensurePanel()
+        val target = if (open) 0f else screenWidth()
+        isOpen = open
+        panel.visibility = View.VISIBLE
+        panel.animate()
+            .translationX(target)
+            .setDuration(220L)
+            .setInterpolator(DecelerateInterpolator(1.6f))
+            .withEndAction {
+                if (!open) {
+                    panel.visibility = View.GONE
+                }
             }
-        }
-        dialog.setOnDismissListener { activeDialog = null }
-        activeDialog = dialog
-        dialog.show()
+            .start()
     }
 }
