@@ -65,6 +65,7 @@ class VerticalSwipeTouchController(
     }
 
     override fun onControllerInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) return false
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             noIntercept = !canInterceptTouch(ev)
             if (noIntercept) {
