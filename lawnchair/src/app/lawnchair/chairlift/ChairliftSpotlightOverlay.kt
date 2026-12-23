@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences.PreferenceManager
@@ -70,7 +69,6 @@ object ChairliftSpotlightOverlay {
         val dialog = Dialog(launcher, android.R.style.Theme_Translucent_NoTitleBar)
         val composeView = ComposeView(launcher).apply {
             setViewTreeLifecycleOwner(launcher)
-            setViewTreeViewModelStoreOwner(launcher)
             setViewTreeSavedStateRegistryOwner(launcher)
             setContent {
                 ChairliftSpotlightContent(
