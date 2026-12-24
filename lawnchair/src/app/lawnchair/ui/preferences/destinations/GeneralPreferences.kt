@@ -141,11 +141,13 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 destination = GeneralIconPack,
                 subtitle = currentIconPackName,
             )
-            NavigationActionPreference(
-                label = stringResource(id = R.string.themed_icon_title),
-                destination = GeneralThemedIcons,
-                subtitle = themedIconsSubtitle,
-            )
+            if (false) {
+                NavigationActionPreference(
+                    label = stringResource(id = R.string.themed_icon_title),
+                    destination = GeneralThemedIcons,
+                    subtitle = themedIconsSubtitle,
+                )
+            }
             NavigationActionPreference(
                 label = stringResource(id = R.string.icon_shape_label),
                 destination = GeneralIconShape(ShapeRoute.APP_SHAPE),
