@@ -1,9 +1,6 @@
 package app.lawnchair.chairlift
 
 import app.lawnchair.search.adapter.SearchTargetCompat
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -12,7 +9,6 @@ import android.graphics.RectF
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -62,12 +58,16 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import androidx.dynamicanimation.animation.FloatValueHolder
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.lawnchair.LawnchairLauncher
@@ -93,16 +93,25 @@ object ChairliftSpotlightOverlay {
     private val cornerRadiusState = mutableIntStateOf(24)
     private val opacityState = mutableIntStateOf(94)
     private val topPaddingState = mutableIntStateOf(24)
-    private var activeAnimator: ValueAnimator? = null
+    private var activeSpring: SpringAnimation? = null
     private var animGen: Int = 0
 
     private fun cancelAnim() {
         animGen += 1
-        activeAnimator?.removeAllListeners()
-        activeAnimator?.cancel()
-        activeAnimator = null
+        activeSpring?.cancel()
+        activeSpring = null
     }
-    
+
+    private fun applyDragVisuals(container: View, translationY: Float) {
+        container.translationY = translationY
+        val travelPx = (container.resources.displayMetrics.density * 220f).coerceAtLeast(300f)
+        val travel = travelPx.coerceAtLeast(1f)
+        val progress = (1f + translationY / travel).coerceIn(0f, 1f)
+        val scale = 0.93f + 0.07f * progress
+        container.scaleX = scale
+        container.scaleY = scale
+        container.alpha = progress
+    }
 
     @Volatile
     private var openFlag: Boolean = false
@@ -129,6 +138,9 @@ object ChairliftSpotlightOverlay {
         container.setBackgroundColor(AndroidColor.TRANSPARENT)
         if (!isOpen) {
             openVersion.intValue += 1
+            container.scaleX = 1f
+            container.scaleY = 1f
+            container.alpha = 0f
         }
         container.isClickable = false
         container.isFocusable = false
@@ -139,46 +151,41 @@ object ChairliftSpotlightOverlay {
     fun setDragTranslationY(translationY: Float) {
         val container = overlayView?.get() ?: return
         cancelAnim()
-        container.translationY = translationY
+        applyDragVisuals(container, translationY)
     }
 
-    fun finishDrag(open: Boolean) {
+    fun finishDrag(open: Boolean, velocityY: Float = 0f) {
         val container = overlayView?.get() ?: return
         cancelAnim()
-        val launcher = activeLauncher?.get()
+        val travelPx = (container.resources.displayMetrics.density * 220f).coerceAtLeast(300f)
         if (open) {
             val gen = animGen
             openFlag = true
             container.visibility = View.VISIBLE
-            val animator = ValueAnimator.ofFloat(container.translationY, 0f).apply {
-                duration = 200L
-                interpolator = DecelerateInterpolator()
-                addUpdateListener { anim ->
+            val spring = SpringAnimation(FloatValueHolder(container.translationY)).apply {
+                this.spring = SpringForce(0f)
+                    .setStiffness(360f)
+                    .setDampingRatio(0.80f)
+                setStartVelocity(velocityY.coerceIn(-6000f, 6000f))
+                setMinimumVisibleChange(1f)
+                addUpdateListener { _, value, _ ->
                     if (gen == animGen) {
-                        container.translationY = anim.animatedValue as Float
+                        applyDragVisuals(container, value)
                     }
                 }
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        if (gen == animGen && openFlag) {
-                            activeAnimator = null
-                            container.isClickable = true
-                            container.isFocusable = true
-                            container.isFocusableInTouchMode = true
-                            container.requestFocus()
-                            focusVersion.intValue += 1
-                            launcher?.let { l ->
-                                container.findFocus()?.let { view ->
-                                    val imm = l.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                                    imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
-                                }
-                            }
-                        }
+                addEndListener { _, _, _, _ ->
+                    if (gen == animGen && openFlag) {
+                        activeSpring = null
+                        applyDragVisuals(container, 0f)
+                        container.isClickable = true
+                        container.isFocusable = true
+                        container.isFocusableInTouchMode = true
+                        focusVersion.intValue += 1
                     }
-                })
+                }
             }
-            activeAnimator = animator
-            animator.start()
+            activeSpring = spring
+            spring.start()
         } else {
             openFlag = false
             resultsRect = null
@@ -187,35 +194,39 @@ object ChairliftSpotlightOverlay {
             container.isClickable = false
             container.isFocusable = false
             container.isFocusableInTouchMode = false
-            val travelPx = (container.resources.displayMetrics.density * 220f).coerceAtLeast(300f)
-                   val gen = animGen
-            val animator = ValueAnimator.ofFloat(container.translationY, -travelPx).apply {
-                duration = 180L
-                interpolator = DecelerateInterpolator()
-                addUpdateListener { anim ->
+            val gen = animGen
+            val spring = SpringAnimation(FloatValueHolder(container.translationY)).apply {
+                this.spring = SpringForce(-travelPx)
+                    .setStiffness(360f)
+                    .setDampingRatio(0.80f)
+                setStartVelocity(velocityY.coerceIn(-6000f, 6000f))
+                setMinimumVisibleChange(1f)
+                addUpdateListener { _, value, _ ->
                     if (gen == animGen) {
-                        container.translationY = anim.animatedValue as Float
+                        applyDragVisuals(container, value)
                     }
                 }
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        if (gen == animGen && !openFlag) {
-                            activeAnimator = null
-                            hideKeyboard(container)
-                            container.clearFocus()
-                            container.isClickable = false
-                            container.isFocusable = false
-                            container.isFocusableInTouchMode = false
-                            (container.parent as? ViewGroup)?.removeView(container)
-                            container.visibility = View.GONE
-                            container.translationY = 0f
-                            resultsRect = null; activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
-                        }
+                addEndListener { _, _, _, _ ->
+                    if (gen == animGen && !openFlag) {
+                        activeSpring = null
+                        hideKeyboard(container)
+                        container.clearFocus()
+                        container.isClickable = false
+                        container.isFocusable = false
+                        container.isFocusableInTouchMode = false
+                        (container.parent as? ViewGroup)?.removeView(container)
+                        container.visibility = View.GONE
+                        container.translationY = 0f
+                        container.scaleX = 1f
+                        container.scaleY = 1f
+                        container.alpha = 1f
+                        resultsRect = null
+                        activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
                     }
-                })
+                }
             }
-            activeAnimator = animator
-            animator.start()
+            activeSpring = spring
+            spring.start()
         }
     }
 
@@ -231,6 +242,9 @@ object ChairliftSpotlightOverlay {
         container.isFocusableInTouchMode = false
         container.visibility = View.GONE
         container.translationY = 0f
+        container.scaleX = 1f
+        container.scaleY = 1f
+        container.alpha = 1f
         (container.parent as? ViewGroup)?.removeView(container); activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
     }
 
@@ -250,24 +264,30 @@ object ChairliftSpotlightOverlay {
 
     private fun ensureOverlay(launcher: LawnchairLauncher): FrameLayout {
         val existing = overlayView?.get()
-       if (existing != null) {
-            if (existing.parent == null) {
-                launcher.dragLayer.addView(
-                    existing,
-                    FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                    ),
-                )
+        if (existing != null) {
+            if (existing.context !== launcher) {
+                (existing.parent as? ViewGroup)?.removeView(existing)
+                overlayView = null
+                openFlag = false
+            } else {
+                if (existing.parent == null) {
+                    launcher.dragLayer.addView(
+                        existing,
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        ),
+                    )
+                }
+                if (existing.parent === launcher.dragLayer) {
+                    existing.setBackgroundColor(AndroidColor.TRANSPARENT)
+                    existing.isClickable = false
+                    existing.isFocusable = false
+                    existing.isFocusableInTouchMode = false
+                    return existing
+                }
             }
-            if (existing.parent === launcher.dragLayer) {
-                existing.setBackgroundColor(AndroidColor.TRANSPARENT)
-                existing.isClickable = false
-                existing.isFocusable = false
-                existing.isFocusableInTouchMode = false
-                return existing
-            }
-       }
+        }
 
         openFlag = false
 
@@ -355,6 +375,7 @@ private fun ChairliftSpotlightContent(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val launcherApps = remember(context) {
         context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
     }
@@ -371,13 +392,13 @@ private fun ChairliftSpotlightContent(
     val shape = RoundedCornerShape(cornerRadiusDp.dp)
     val isDark = isSystemInDarkTheme()
     val bubbleFill = if (isDark) {
-        Color(0xFF1C1C1E).copy(alpha = opacityPercent.coerceIn(10, 100) / 100f)
+        Color.Black.copy(alpha = opacityPercent.coerceIn(10, 100) / 100f)
     } else {
-        Color(0xFFF2F2F7).copy(alpha = 0.90f)
+        Color.White.copy(alpha = opacityPercent.coerceIn(10, 100) / 100f)
     }
     val bubbleBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
     val dividerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
-    val primaryTextColor = if (isDark) Color.White else Color(0xFF1C1C1E)
+    val primaryTextColor = if (isDark) Color.White else Color.Black
     val secondaryTextColor = if (isDark) Color.White.copy(alpha = 0.55f) else Color(0xFF6E6E73)
     val mutedTextColor = if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF6E6E73)
 
@@ -390,6 +411,7 @@ private fun ChairliftSpotlightContent(
     LaunchedEffect(focusKey) {
         if (focusKey > 0) {
             runCatching { focusRequester.requestFocus() }
+            keyboardController?.show()
         }
     }
 
