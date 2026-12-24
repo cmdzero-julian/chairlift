@@ -1,5 +1,8 @@
 package app.lawnchair.chairlift
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.graphics.Color as AndroidColor
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -53,6 +56,15 @@ class ChairliftAppLibraryTouchController(
     private var draggingPanel = false
     private var isOpen = false
     private var velocityTracker: VelocityTracker? = null
+    private var activeAnimator: ValueAnimator? = null
+    private var animGen: Int = 0
+
+    private fun cancelAnim() {
+        animGen += 1
+        activeAnimator?.removeAllListeners()
+        activeAnimator?.cancel()
+        activeAnimator = null
+    }
 
     private var panelContainer: FrameLayout? = null
     private val cachedApps = mutableStateOf<List<AppInfo>>(emptyList())
@@ -61,6 +73,7 @@ class ChairliftAppLibraryTouchController(
     private fun ensurePanel(): FrameLayout {
         panelContainer?.let {
             panelViewRef = WeakReference(it)
+            if (it.parent == null) launcher.dragLayer.addView(it)
             return it
         }
 
@@ -114,11 +127,12 @@ class ChairliftAppLibraryTouchController(
         isOpen = false
         isAppLibraryOpen = false
         panelContainer?.let { panel ->
-            panel.animate().setListener(null).setUpdateListener(null).cancel()
+            cancelAnim()
             panel.visibility = View.GONE
             panel.isClickable = false
             panel.isFocusable = false
             panel.translationX = screenWidth()
+            (panel.parent as? ViewGroup)?.removeView(panel)
         }
         launcher.workspace?.let { ws ->
             ws.visibility = View.VISIBLE
@@ -200,7 +214,7 @@ class ChairliftAppLibraryTouchController(
                 if (shouldIntercept) {
                     val panel = ensurePanel()
                     refreshData()
-                    panel.animate().setListener(null).setUpdateListener(null).cancel()
+                    cancelAnim()
                     val wasVisible = panel.visibility == View.VISIBLE
                     panel.visibility = View.VISIBLE
                     panel.isClickable = true
@@ -283,7 +297,7 @@ class ChairliftAppLibraryTouchController(
 
     private fun animatePanel(open: Boolean) {
         val panel = ensurePanel()
-        panel.animate().setListener(null).setUpdateListener(null).cancel()
+        cancelAnim()
         val width = screenWidth()
         val target = if (open) 0f else width
         isOpen = open
@@ -295,37 +309,51 @@ class ChairliftAppLibraryTouchController(
             launcher.workspace?.visibility = View.VISIBLE
             launcher.hotseat?.visibility = View.VISIBLE
         }
-        panel.animate()
-            .translationX(target)
-            .setDuration(220L)
-            .setInterpolator(DecelerateInterpolator(1.6f))
-            .setUpdateListener {
-                val liveWidth = screenWidth()
-                val offset = panel.translationX - liveWidth
-                launcher.workspace?.translationX = offset
-                launcher.hotseat?.translationX = offset
-            }
-            .withEndAction {
-                if (!open) {
-                    isOpen = false
-                    isAppLibraryOpen = false
-                    panel.visibility = View.GONE
-                    panel.isClickable = false
-                    panel.isFocusable = false
-                    panel.translationX = screenWidth()
-                    launcher.workspace?.let { ws ->
-                        ws.visibility = View.VISIBLE
-                        ws.translationX = 0f
-                    }
-                    launcher.hotseat?.let { hs ->
-                        hs.visibility = View.VISIBLE
-                        hs.translationX = 0f
-                    }
-                } else {
-                    launcher.workspace?.visibility = View.INVISIBLE
-                    launcher.hotseat?.visibility = View.INVISIBLE
+       val gen = animGen
+        if (open && panel.parent == null) {
+            launcher.dragLayer.addView(panel)
+        }
+        val animator = ValueAnimator.ofFloat(panel.translationX, target).apply {
+            duration = 220L
+            interpolator = DecelerateInterpolator(1.6f)
+            addUpdateListener { anim ->
+                if (gen == animGen) {
+                    val value = anim.animatedValue as Float
+                    panel.translationX = value
+                    val liveWidth = screenWidth()
+                    val offset = value - liveWidth
+                    launcher.workspace?.translationX = offset
+                    launcher.hotseat?.translationX = offset
                 }
             }
-            .start()
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (gen != animGen) return
+                    activeAnimator = null
+                    if (!open) {
+                        isOpen = false
+                        isAppLibraryOpen = false
+                        panel.visibility = View.GONE
+                        panel.isClickable = false
+                        panel.isFocusable = false
+                        panel.translationX = screenWidth()
+                        (panel.parent as? ViewGroup)?.removeView(panel)
+                        launcher.workspace?.let { ws ->
+                            ws.visibility = View.VISIBLE
+                            ws.translationX = 0f
+                        }
+                        launcher.hotseat?.let { hs ->
+                            hs.visibility = View.VISIBLE
+                            hs.translationX = 0f
+                        }
+                    } else {
+                        launcher.workspace?.visibility = View.INVISIBLE
+                        launcher.hotseat?.visibility = View.INVISIBLE
+                    }
+                }
+            })
+        }
+        activeAnimator = animator
+        animator.start()
     }
 }
