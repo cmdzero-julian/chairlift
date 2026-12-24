@@ -37,14 +37,16 @@ class ChairliftAppLibraryTouchController(
 
         @Volatile
         private var panelViewRef: WeakReference<View>? = null
-
+        @Volatile private var activeController: WeakReference<ChairliftAppLibraryTouchController>? = null
+        fun forceClose(launcher: LawnchairLauncher) { activeController?.get()?.resetToClosed(); launcher.workspace?.visibility = View.VISIBLE; launcher.workspace?.translationX = 0f; launcher.hotseat?.visibility = View.VISIBLE; launcher.hotseat?.translationX = 0f }
+        
         var isAppLibraryOpen: Boolean
             get() = isOpenFlag && panelViewRef?.get()?.visibility == View.VISIBLE
             set(value) {
                 isOpenFlag = value
             }
     }
-
+    init { activeController = WeakReference(this) }
     private val prefs = PreferenceManager.getInstance(launcher)
     private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop
     private val minFlingVelocity = ViewConfiguration.get(launcher).scaledMinimumFlingVelocity
@@ -199,7 +201,7 @@ class ChairliftAppLibraryTouchController(
                 tracking = true
                 draggingPanel = false
                 recycleVelocityTracker()
-                velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }
+                velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }; if (!isOpen && !ChairliftSpotlightOverlay.isOpen) { launcher.workspace?.visibility = View.VISIBLE; launcher.workspace?.translationX = 0f; launcher.hotseat?.visibility = View.VISIBLE; launcher.hotseat?.translationX = 0f }
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!tracking) return false
