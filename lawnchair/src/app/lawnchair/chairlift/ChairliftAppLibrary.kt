@@ -1,9 +1,11 @@
 package app.lawnchair.chairlift
 
+import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,16 +32,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.lawnchair.preferences.preferenceManager
+import app.lawnchair.preferences2.preferenceManager2
+import app.lawnchair.qsb.getHotseatBackgroundColor
 import app.lawnchair.util.categorizeAppsWithSystemAndGoogle
+import com.android.launcher3.InvariantDeviceProfile
+import com.android.launcher3.model.ItemInstallQueue
 import com.android.launcher3.model.data.AppInfo
+import com.patrykmichalik.opto.core.firstCached
 
 data class ChairliftAppLibraryStyle(
     val cornerRadiusDp: Int = 24,
@@ -50,6 +59,7 @@ data class ChairliftAppLibraryStyle(
     val isUnfolded: Boolean = false,
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChairliftAppLibrary(
     apps: List<AppInfo>,
@@ -58,6 +68,8 @@ fun ChairliftAppLibrary(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val prefs = preferenceManager()
+    val prefs2 = preferenceManager2()
     var expandedCategory by remember { mutableStateOf<Pair<String, List<AppInfo>>?>(null) }
 
     val categories = remember(apps, context) {
@@ -67,22 +79,16 @@ fun ChairliftAppLibrary(
     }
 
     val columns = if (style.isUnfolded) style.columnsUnfolded else style.columnsFolded
-    val cardShape = RoundedCornerShape(style.cornerRadiusDp.dp)
-    val baseAlpha = (style.opacityPercent.coerceIn(10, 100) / 100f)
-    val cardBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color(0xFF242426).copy(alpha = (baseAlpha + 0.10f).coerceAtMost(1f)),
-            Color(0xFF141416).copy(alpha = baseAlpha),
-        ),
-    )
-    val frostedBorder = Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.28f),
-            Color.White.copy(alpha = 0.06f),
-        ),
-    )
+    val dockColorInt = getHotseatBackgroundColor(context, themed = false)
+    val dockAlpha = prefs.hotseatBGAlpha.get().coerceIn(0, 100) / 100f
+    val dockCornerRadius = prefs2.hotseatBackgroundCornerRadius.firstCached().dp
+    val cardColor = Color(dockColorInt).copy(alpha = dockAlpha)
+    val cardShape = RoundedCornerShape(dockCornerRadius)
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val dp = InvariantDeviceProfile.INSTANCE.get(context).getDeviceProfile(context)
+    val homeIconSize = with(LocalDensity.current) { dp.iconSizePx.toDp() }
+
+    Box(modifier = modifier.fillMaxSize().background(Color.Transparent)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -104,8 +110,7 @@ fun ChairliftAppLibrary(
                                 .fillMaxWidth()
                                 .aspectRatio(1f)
                                 .clip(cardShape)
-                                .background(cardBrush)
-                                
+                                .background(cardColor)
                                 .clickable { expandedCategory = categoryName to categoryApps }
                                 .padding(12.dp),
                         ) {
@@ -119,11 +124,13 @@ fun ChairliftAppLibrary(
                                 ) {
                                     CategoryAppTile(
                                         app = categoryApps.getOrNull(0),
+                                        iconSize = homeIconSize,
                                         onLaunch = onLaunchApp,
                                         modifier = Modifier.weight(1f).fillMaxSize(),
                                     )
                                     CategoryAppTile(
                                         app = categoryApps.getOrNull(1),
+                                        iconSize = homeIconSize,
                                         onLaunch = onLaunchApp,
                                         modifier = Modifier.weight(1f).fillMaxSize(),
                                     )
@@ -134,6 +141,7 @@ fun ChairliftAppLibrary(
                                 ) {
                                     CategoryAppTile(
                                         app = categoryApps.getOrNull(2),
+                                        iconSize = homeIconSize,
                                         onLaunch = onLaunchApp,
                                         modifier = Modifier.weight(1f).fillMaxSize(),
                                     )
@@ -184,8 +192,7 @@ fun ChairliftAppLibrary(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(cardShape)
-                        .background(cardBrush)
-                        
+                        .background(cardColor)
                         .clickable(enabled = false) {}
                         .padding(20.dp),
                 ) {
@@ -204,12 +211,19 @@ fun ChairliftAppLibrary(
                         items(activeCategory.second) { app ->
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.clickable {
-                                    expandedCategory = null
-                                    onLaunchApp(app)
-                                },
+                                modifier = Modifier.combinedClickable(
+                                    onClick = {
+                                        expandedCategory = null
+                                        onLaunchApp(app)
+                                    },
+                                    onLongClick = {
+                                        val pkg = app.targetComponent?.packageName ?: return@combinedClickable
+                                        ItemInstallQueue.INSTANCE.get(context).queueItem(pkg, app.user)
+                                        Toast.makeText(context, "Added to Home Screen", Toast.LENGTH_SHORT).show()
+                                    },
+                                ),
                             ) {
-                                ChairliftAppIcon(app = app, sizeDp = 48)
+                                ChairliftAppIcon(app = app, iconSize = homeIconSize)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = app.title?.toString().orEmpty(),
@@ -228,21 +242,33 @@ fun ChairliftAppLibrary(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CategoryAppTile(
     app: AppInfo?,
+    iconSize: Dp,
     onLaunch: (AppInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(if (app != null) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-            .clickable(enabled = app != null) { app?.let(onLaunch) },
+            .combinedClickable(
+                enabled = app != null,
+                onClick = { app?.let(onLaunch) },
+                onLongClick = {
+                    val target = app ?: return@combinedClickable
+                    val pkg = target.targetComponent?.packageName ?: return@combinedClickable
+                    ItemInstallQueue.INSTANCE.get(context).queueItem(pkg, target.user)
+                    Toast.makeText(context, "Added to Home Screen", Toast.LENGTH_SHORT).show()
+                },
+            ),
     ) {
         if (app != null) {
-            ChairliftAppIcon(app = app, sizeDp = 44)
+            ChairliftAppIcon(app = app, iconSize = iconSize)
         }
     }
 }
@@ -250,7 +276,7 @@ private fun CategoryAppTile(
 @Composable
 private fun ChairliftAppIcon(
     app: AppInfo,
-    sizeDp: Int,
+    iconSize: Dp,
 ) {
     val iconBitmap = remember(app) {
         val raw = app.bitmap?.icon
@@ -261,14 +287,14 @@ private fun ChairliftAppIcon(
             bitmap = iconBitmap,
             contentDescription = app.title?.toString(),
             modifier = Modifier
-                .size(sizeDp.dp)
+                .size(iconSize)
                 .clip(RoundedCornerShape(12.dp)),
         )
     } else {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(sizeDp.dp)
+                .size(iconSize)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White.copy(alpha = 0.16f)),
         ) {
