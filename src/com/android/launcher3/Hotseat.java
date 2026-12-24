@@ -114,6 +114,7 @@ public class Hotseat extends FrameLayout implements Insettable {
 
     private final View mQsb;
     private final FrameLayout mIconsContainer;
+    private final View mBackgroundView;
     private final HotseatPagedView mPagedView;
     private final PageIndicatorDots mPageIndicator;
     private final int mPageIndicatorHeight;
@@ -157,6 +158,11 @@ public class Hotseat extends FrameLayout implements Insettable {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         mIconsContainer.setClipChildren(false);
         mIconsContainer.setClipToPadding(false);
+        mBackgroundView = new View(context);
+        mBackgroundView.setLayoutParams(new LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        mBackgroundView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        addView(mBackgroundView);
         addView(mIconsContainer);
 
         mPagedView = new HotseatPagedView(context);
@@ -206,9 +212,18 @@ public class Hotseat extends FrameLayout implements Insettable {
 
     private void setUpBackground() {
         setBackground(null);
-        View target = mIconsContainer != null ? mIconsContainer : this;
+        if (mIconsContainer != null) {
+            mIconsContainer.setBackground(null);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                mIconsContainer.setRenderEffect(null);
+            }
+        }
+        View target = mBackgroundView;
         if (!preferenceManager.getHotseatBG().get()) {
             target.setBackground(null);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                target.setRenderEffect(null);
+            }
             return;
         }
 
@@ -606,6 +621,11 @@ public class Hotseat extends FrameLayout implements Insettable {
         DeviceProfile dp = mActivity.getDeviceProfile();
         mIconsContainer.layout(paddingLeft, paddingTop, width - paddingRight,
                 height - paddingBottom);
+        mBackgroundView.layout(
+                mIconsContainer.getLeft(),
+                mIconsContainer.getTop(),
+                mIconsContainer.getRight(),
+                mIconsContainer.getBottom());
 
         int containerWidth = mIconsContainer.getWidth();
         int containerHeight = mIconsContainer.getHeight();
