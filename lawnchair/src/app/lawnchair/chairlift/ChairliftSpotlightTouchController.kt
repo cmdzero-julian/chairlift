@@ -122,8 +122,7 @@ class ChairliftSpotlightTouchController(
 
         when (ev.actionMasked) {
             MotionEvent.ACTION_POINTER_UP -> {
-                resetTracking()
-                return false
+               return true
             }
 
             MotionEvent.ACTION_MOVE -> {
