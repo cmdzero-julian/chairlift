@@ -73,10 +73,29 @@ class ChairliftAppLibraryTouchController(
     private val cachedStyle = mutableStateOf(ChairliftAppLibraryStyle())
 
     private fun ensurePanel(): FrameLayout {
-        panelContainer?.let {
-            panelViewRef = WeakReference(it)
-            if (it.parent == null) launcher.dragLayer.addView(it)
-            return it
+        panelContainer?.let { panel ->
+            panelViewRef = WeakReference(panel)
+            panel.translationY = 0f
+            val lp = panel.layoutParams
+            if (lp !is FrameLayout.LayoutParams ||
+                lp.width != ViewGroup.LayoutParams.MATCH_PARENT ||
+                lp.height != ViewGroup.LayoutParams.MATCH_PARENT
+            ) {
+                panel.layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            }
+            if (panel.parent == null) {
+                launcher.dragLayer.addView(
+                    panel,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    ),
+                )
+            }
+            return panel
         }
 
         refreshData()
@@ -91,6 +110,7 @@ class ChairliftAppLibraryTouchController(
             isClickable = false
             isFocusable = false
             translationX = screenWidth()
+            translationY = 0f
         }
 
         val composeView = ComposeView(launcher).apply {
@@ -114,7 +134,13 @@ class ChairliftAppLibraryTouchController(
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
-        launcher.dragLayer.addView(container)
+        launcher.dragLayer.addView(
+            container,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
         panelContainer = container
         panelViewRef = WeakReference(container)
         return container
