@@ -23,6 +23,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -368,9 +369,17 @@ private fun ChairliftSpotlightContent(
     }
     val focusRequester = remember { FocusRequester() }
     val shape = RoundedCornerShape(cornerRadiusDp.dp)
-    val bubbleFill = Color(0xFF1C1C1E).copy(alpha = opacityPercent.coerceIn(10, 100) / 100f)
-    val bubbleBorder = Color.White.copy(alpha = 0.14f)
-    val dividerColor = Color.White.copy(alpha = 0.08f)
+    val isDark = isSystemInDarkTheme()
+    val bubbleFill = if (isDark) {
+        Color(0xFF1C1C1E).copy(alpha = opacityPercent.coerceIn(10, 100) / 100f)
+    } else {
+        Color(0xFFF2F2F7).copy(alpha = 0.90f)
+    }
+    val bubbleBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+    val dividerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+    val primaryTextColor = if (isDark) Color.White else Color(0xFF1C1C1E)
+    val secondaryTextColor = if (isDark) Color.White.copy(alpha = 0.55f) else Color(0xFF6E6E73)
+    val mutedTextColor = if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF6E6E73)
 
     DisposableEffect(algorithm) {
         onDispose {
@@ -457,15 +466,15 @@ private fun ChairliftSpotlightContent(
                 if (query.isEmpty()) {
                     Text(
                         text = "Search",
-                        style = TextStyle(color = Color.White.copy(alpha = 0.45f), fontSize = 17.sp),
+                        style = TextStyle(color = mutedTextColor, fontSize = 17.sp),
                     )
                 }
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
-                    cursorBrush = SolidColor(Color.White),
+                    textStyle = TextStyle(color = primaryTextColor, fontSize = 17.sp),
+                    cursorBrush = SolidColor(primaryTextColor),
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester),
@@ -500,7 +509,7 @@ private fun ChairliftSpotlightContent(
                                 if (lastSection != null) SpotlightDivider(dividerColor)
                                 Text(
                                     text = section,
-                                    color = Color.White.copy(alpha = 0.45f),
+                                    color = mutedTextColor,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(
@@ -587,7 +596,7 @@ private fun ChairliftSpotlightContent(
                                     Text(
                                         text = row.title,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White,
+                                        color = primaryTextColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -595,7 +604,7 @@ private fun ChairliftSpotlightContent(
                                         Text(
                                             text = row.subtitle,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.55f),
+                                            color = secondaryTextColor,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
