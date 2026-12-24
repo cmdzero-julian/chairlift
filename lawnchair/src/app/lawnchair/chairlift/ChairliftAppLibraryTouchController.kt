@@ -38,7 +38,7 @@ class ChairliftAppLibraryTouchController(
         @Volatile
         private var panelViewRef: WeakReference<View>? = null
         @Volatile private var activeController: WeakReference<ChairliftAppLibraryTouchController>? = null
-        fun forceClose(launcher: LawnchairLauncher) { activeController?.get()?.resetToClosed(); launcher.workspace?.visibility = View.VISIBLE; launcher.workspace?.translationX = 0f; launcher.hotseat?.visibility = View.VISIBLE; launcher.hotseat?.translationX = 0f }
+        fun forceClose(launcher: LawnchairLauncher) { activeController?.get()?.resetToClosed(); panelViewRef?.get()?.let { panel -> panel.visibility = View.GONE; panel.isClickable = false; panel.isFocusable = false; (panel.parent as? ViewGroup)?.removeView(panel); launcher.dragLayer?.removeView(panel) }; isOpenFlag = false; launcher.workspace?.visibility = View.VISIBLE; launcher.workspace?.translationX = 0f; launcher.hotseat?.visibility = View.VISIBLE; launcher.hotseat?.translationX = 0f }
         
         var isAppLibraryOpen: Boolean
             get() = isOpenFlag && panelViewRef?.get()?.visibility == View.VISIBLE
@@ -73,7 +73,7 @@ class ChairliftAppLibraryTouchController(
     private val cachedStyle = mutableStateOf(ChairliftAppLibraryStyle())
 
     private fun ensurePanel(): FrameLayout {
-        panelContainer?.let { panel ->
+        listOfNotNull(panelContainer, panelViewRef?.get()).distinct().forEach { panel ->
             panelViewRef = WeakReference(panel)
             panel.translationY = 0f
             val lp = panel.layoutParams
@@ -154,7 +154,7 @@ class ChairliftAppLibraryTouchController(
     private fun resetToClosed() {
         isOpen = false
         isAppLibraryOpen = false
-        panelContainer?.let { panel ->
+        listOfNotNull(panelContainer, panelViewRef?.get()).distinct().forEach { panel ->
             cancelAnim()
             panel.visibility = View.GONE
             panel.isClickable = false
@@ -227,7 +227,7 @@ class ChairliftAppLibraryTouchController(
                 tracking = true
                 draggingPanel = false
                 recycleVelocityTracker()
-                velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }; if (!isOpen && !ChairliftSpotlightOverlay.isOpen) { launcher.workspace?.visibility = View.VISIBLE; launcher.workspace?.translationX = 0f; launcher.hotseat?.visibility = View.VISIBLE; launcher.hotseat?.translationX = 0f }
+                if (!isOpen && !ChairliftSpotlightOverlay.isOpen) { resetToClosed(); tracking = true; draggingPanel = false }; velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!tracking) return false
