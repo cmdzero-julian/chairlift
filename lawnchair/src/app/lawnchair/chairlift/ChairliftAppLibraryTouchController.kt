@@ -58,7 +58,7 @@ class ChairliftAppLibraryTouchController(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            setBackgroundColor(AndroidColor.argb(215, 10, 10, 12))
+            setBackgroundColor(AndroidColor.TRANSPARENT)
             visibility = View.GONE
             translationX = screenWidth()
         }
