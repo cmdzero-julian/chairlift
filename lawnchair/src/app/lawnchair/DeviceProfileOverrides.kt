@@ -186,10 +186,10 @@ class DeviceProfileOverrides @Inject constructor(
             idp.iconSize[INDEX_TWO_PANEL_PORTRAIT] *= iconSizeFactor
             idp.iconSize[INDEX_TWO_PANEL_LANDSCAPE] *= iconSizeFactor
 
-            idp.allAppsIconSize[INDEX_DEFAULT] *= allAppsIconSizeFactor
-            idp.allAppsIconSize[INDEX_LANDSCAPE] *= allAppsIconSizeFactor
-            idp.allAppsIconSize[INDEX_TWO_PANEL_PORTRAIT] *= allAppsIconSizeFactor
-            idp.allAppsIconSize[INDEX_TWO_PANEL_LANDSCAPE] *= allAppsIconSizeFactor
+            idp.allAppsIconSize[INDEX_DEFAULT] *= iconSizeFactor
+            idp.allAppsIconSize[INDEX_LANDSCAPE] *= iconSizeFactor
+            idp.allAppsIconSize[INDEX_TWO_PANEL_PORTRAIT] *= iconSizeFactor
+            idp.allAppsIconSize[INDEX_TWO_PANEL_LANDSCAPE] *= iconSizeFactor
 
             idp.allAppsIconTextSize[INDEX_DEFAULT] *= allAppsIconTextSizeFactor
             idp.allAppsIconTextSize[INDEX_LANDSCAPE] *= allAppsIconTextSizeFactor
