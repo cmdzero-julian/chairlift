@@ -145,11 +145,11 @@ class ChairliftSpotlightTouchController(
                 if (draggingToOpen) {
                     val shouldOpen = ev.actionMasked != MotionEvent.ACTION_CANCEL &&
                         (velocityY > 900f || dy > travel * 0.35f)
-                    ChairliftSpotlightOverlay.finishDrag(open = shouldOpen)
+                    ChairliftSpotlightOverlay.finishDrag(open = shouldOpen, velocityY = velocityY)
                 } else if (draggingToClose) {
                     val shouldClose = ev.actionMasked != MotionEvent.ACTION_CANCEL &&
                         (velocityY < -700f || dy < -travel * 0.25f)
-                    ChairliftSpotlightOverlay.finishDrag(open = !shouldClose)
+                    ChairliftSpotlightOverlay.finishDrag(open = !shouldClose, velocityY = velocityY)
                 }
 
                 resetTracking()
