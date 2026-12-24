@@ -267,7 +267,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
         super.onNewIntent(intent)
     }
-    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus && !app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) { workspace?.visibility = android.view.View.VISIBLE; workspace?.translationX = 0f; hotseat?.visibility = android.view.View.VISIBLE; hotseat?.translationX = 0f } }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus && !app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) { app.lawnchair.chairlift.ChairliftAppLibraryTouchController.forceClose(this); workspace?.visibility = android.view.View.VISIBLE; workspace?.translationX = 0f; hotseat?.visibility = android.view.View.VISIBLE; hotseat?.translationX = 0f } }
     
     override fun collectStateHandlers(out: MutableList<StateHandler<LauncherState>>) {
         super.collectStateHandlers(out)
@@ -473,7 +473,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onResume() {
-        super.onResume(); if (!app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) { workspace?.visibility = android.view.View.VISIBLE; workspace?.translationX = 0f; hotseat?.visibility = android.view.View.VISIBLE; hotseat?.translationX = 0f }; if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
+        super.onResume(); if (!app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) { app.lawnchair.chairlift.ChairliftAppLibraryTouchController.forceClose(this); workspace?.visibility = android.view.View.VISIBLE; workspace?.translationX = 0f; hotseat?.visibility = android.view.View.VISIBLE; hotseat?.translationX = 0f }; if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
         restartIfPending()
         refreshPredictionContainersFromModel()
 
