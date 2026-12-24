@@ -49,6 +49,7 @@ class ChairliftSpotlightTouchController(
 
         if (ChairliftSpotlightOverlay.isOpen && ev.actionMasked == MotionEvent.ACTION_DOWN) {
             resetTracking()
+            if (ChairliftSpotlightOverlay.isInsideResults(ev.x, ev.y)) return false
             downX = ev.x
             downY = ev.y
             velocityTracker = VelocityTracker.obtain().also { it.addMovement(ev) }
