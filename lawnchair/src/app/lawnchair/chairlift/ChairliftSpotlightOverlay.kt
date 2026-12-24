@@ -1,21 +1,10 @@
 package app.lawnchair.chairlift
 
-import android.Manifest
-import android.content.ContentUris
+import android.app.search.SearchTarget
 import android.content.Context
 import android.content.Intent
-import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
-import android.content.pm.PackageManager
-import android.content.pm.ShortcutInfo
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
-import android.graphics.drawable.Drawable
-import android.net.Uri
-import android.os.Process
-import android.provider.ContactsContract
-import android.provider.MediaStore
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -24,12 +13,10 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -48,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,49 +47,44 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences.PreferenceManager
+import app.lawnchair.search.adapter.SearchAdapterItem
+import app.lawnchair.search.algorithms.LawnchairLocalSearchAlgorithm
+import com.android.launcher3.allapps.BaseAllAppsAdapter
 import com.android.launcher3.model.ItemInstallQueue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.android.launcher3.search.SearchCallback
+import java.lang.ref.WeakReference
+import java.util.ArrayList
 
 /**
  * In-launcher pre-warmed top-down Spotlight Search overlay attached directly to launcher.dragLayer.
- * Closes reliably on swipe-up anywhere, Home bar/button, Back key, tap outside, or result launch.
+ * Uses Lawnchair's built-in LawnchairLocalSearchAlgorithm and WeakReferences to avoid Activity leaks.
  */
 object ChairliftSpotlightOverlay {
 
-    private var overlayView: FrameLayout? = null
-    private var activeLauncher: LawnchairLauncher? = null
+    private var overlayView: WeakReference<FrameLayout>? = null
+    private var activeLauncher: WeakReference<LawnchairLauncher>? = null
     private val openVersion = mutableIntStateOf(0)
     private val focusVersion = mutableIntStateOf(0)
     private val cornerRadiusState = mutableIntStateOf(24)
     private val opacityState = mutableIntStateOf(94)
     private val topPaddingState = mutableIntStateOf(24)
-    private val searchAppsState = mutableStateOf(true)
-    private val searchShortcutsState = mutableStateOf(true)
-    private val searchContactsState = mutableStateOf(true)
-    private val searchFilesState = mutableStateOf(true)
-    private val searchWebState = mutableStateOf(true)
 
     @Volatile
     private var openFlag: Boolean = false
 
     val isOpen: Boolean
-        get() = openFlag && overlayView?.visibility == View.VISIBLE
+        get() = openFlag && overlayView?.get()?.visibility == View.VISIBLE
 
     fun show(launcher: LawnchairLauncher) {
         prepareForDrag(launcher)
@@ -110,16 +92,11 @@ object ChairliftSpotlightOverlay {
     }
 
     fun prepareForDrag(launcher: LawnchairLauncher) {
-        activeLauncher = launcher
+        activeLauncher = WeakReference(launcher)
         val prefs = PreferenceManager.getInstance(launcher)
         cornerRadiusState.intValue = prefs.chairliftSpotlightCornerRadius.get()
         opacityState.intValue = prefs.chairliftSpotlightOpacity.get()
         topPaddingState.intValue = prefs.chairliftSpotlightTopPadding.get()
-        searchAppsState.value = prefs.chairliftSpotlightSearchApps.get()
-        searchShortcutsState.value = prefs.chairliftSpotlightSearchShortcuts.get()
-        searchContactsState.value = prefs.chairliftSpotlightSearchContacts.get()
-        searchFilesState.value = prefs.chairliftSpotlightSearchFiles.get()
-        searchWebState.value = prefs.chairliftSpotlightSearchWeb.get()
 
         val container = ensureOverlay(launcher)
         container.animate().setListener(null).cancel()
@@ -134,15 +111,15 @@ object ChairliftSpotlightOverlay {
     }
 
     fun setDragTranslationY(translationY: Float) {
-        val container = overlayView ?: return
+        val container = overlayView?.get() ?: return
         container.animate().setListener(null).cancel()
         container.translationY = translationY
     }
 
     fun finishDrag(open: Boolean) {
-        val container = overlayView ?: return
+        val container = overlayView?.get() ?: return
         container.animate().setListener(null).cancel()
-        val launcher = activeLauncher
+        val launcher = activeLauncher?.get()
         if (open) {
             openFlag = true
             container.isClickable = true
@@ -195,7 +172,7 @@ object ChairliftSpotlightOverlay {
 
     fun hide() {
         openFlag = false
-        val container = overlayView ?: return
+        val container = overlayView?.get() ?: return
         container.animate().setListener(null).cancel()
         hideKeyboard(container)
         container.clearFocus()
@@ -207,12 +184,12 @@ object ChairliftSpotlightOverlay {
     }
 
     fun dismiss(launcher: LawnchairLauncher) {
-        activeLauncher = launcher
+        activeLauncher = WeakReference(launcher)
         hide()
     }
 
     private fun hideKeyboard(container: View) {
-        val ctx = activeLauncher ?: container.context
+        val ctx = activeLauncher?.get() ?: container.context
         val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         val token = container.findFocus()?.windowToken ?: container.windowToken
         if (token != null) {
@@ -221,11 +198,13 @@ object ChairliftSpotlightOverlay {
     }
 
     private fun ensureOverlay(launcher: LawnchairLauncher): FrameLayout {
-        val existing = overlayView
+        val existing = overlayView?.get()
         if (existing != null && existing.parent === launcher.dragLayer) {
             existing.setBackgroundColor(AndroidColor.TRANSPARENT)
             return existing
         }
+
+        openFlag = false
 
         val container = FrameLayout(launcher).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -258,25 +237,6 @@ object ChairliftSpotlightOverlay {
                     cornerRadiusDp = cornerRadiusState.intValue,
                     opacityPercent = opacityState.intValue,
                     topPaddingDp = topPaddingState.intValue,
-                    searchApps = searchAppsState.value,
-                    searchShortcuts = searchShortcutsState.value,
-                    searchContacts = searchContactsState.value,
-                    searchFiles = searchFilesState.value,
-                    searchWeb = searchWebState.value,
-                    onLaunchIntent = { intent ->
-                        dismiss(launcher)
-                        runCatching { launcher.startActivity(intent) }
-                    },
-                    onLaunchApp = { info ->
-                        dismiss(launcher)
-                        val la = launcher.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
-                        runCatching { la?.startMainActivity(info.componentName, info.user, null, null) }
-                    },
-                    onLaunchShortcut = { info ->
-                        dismiss(launcher)
-                        val la = launcher.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
-                        runCatching { la?.startShortcut(info, null, null) }
-                    },
                     onDismiss = { dismiss(launcher) },
                 )
             }
@@ -289,62 +249,16 @@ object ChairliftSpotlightOverlay {
             ),
         )
         launcher.dragLayer.addView(container)
-        overlayView = container
+        overlayView = WeakReference(container)
         return container
     }
 }
 
-private data class SpotlightAppResult(
-    val info: LauncherActivityInfo,
-    val label: String,
-    val icon: ImageBitmap?,
+private data class SpotlightSearchRow(
+    val title: String,
+    val subtitle: String?,
+    val target: SearchTarget,
 )
-
-private data class SpotlightShortcutResult(
-    val info: ShortcutInfo,
-    val label: String,
-    val subtitle: String,
-    val icon: ImageBitmap?,
-)
-
-private data class SpotlightContactResult(
-    val id: String,
-    val name: String,
-)
-
-private data class SpotlightFileResult(
-    val uri: Uri,
-    val name: String,
-    val mimeType: String?,
-)
-
-private data class SpotlightResults(
-    val apps: List<SpotlightAppResult> = emptyList(),
-    val shortcuts: List<SpotlightShortcutResult> = emptyList(),
-    val contacts: List<SpotlightContactResult> = emptyList(),
-    val files: List<SpotlightFileResult> = emptyList(),
-    val webQuery: String? = null,
-) {
-    val isEmpty: Boolean
-        get() = apps.isEmpty() &&
-            shortcuts.isEmpty() &&
-            contacts.isEmpty() &&
-            files.isEmpty() &&
-            webQuery.isNullOrBlank()
-}
-
-private fun drawableToImageBitmap(drawable: Drawable?, sizePx: Int = 96): ImageBitmap? {
-    if (drawable == null) return null
-    return runCatching {
-        val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth.coerceAtMost(sizePx) else sizePx
-        val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight.coerceAtMost(sizePx) else sizePx
-        val bitmap = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, canvas.width, canvas.height)
-        drawable.draw(canvas)
-        bitmap.asImageBitmap()
-    }.getOrNull()
-}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -354,173 +268,78 @@ private fun ChairliftSpotlightContent(
     cornerRadiusDp: Int,
     opacityPercent: Int,
     topPaddingDp: Int,
-    searchApps: Boolean,
-    searchShortcuts: Boolean,
-    searchContacts: Boolean,
-    searchFiles: Boolean,
-    searchWeb: Boolean,
-    onLaunchIntent: (Intent) -> Unit,
-    onLaunchApp: (LauncherActivityInfo) -> Unit,
-    onLaunchShortcut: (ShortcutInfo) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val launcherApps = remember(context) {
+        context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
+    }
+    val algorithm = remember(context) {
+        LawnchairLocalSearchAlgorithm(context)
+    }
+
     var query by remember(openKey) { mutableStateOf("") }
-    var results by remember(openKey) { mutableStateOf(SpotlightResults()) }
+    var rows by remember(openKey) { mutableStateOf<List<SpotlightSearchRow>>(emptyList()) }
     val focusRequester = remember { FocusRequester() }
     val shape = RoundedCornerShape(cornerRadiusDp.dp)
     val bubbleFill = Color(0xFF1C1C1E).copy(alpha = opacityPercent.coerceIn(10, 100) / 100f)
     val bubbleBorder = Color.White.copy(alpha = 0.14f)
     val dividerColor = Color.White.copy(alpha = 0.08f)
 
-    LaunchedEffect(focusKey) {
-        if (focusKey > 0) {
-            focusRequester.requestFocus()
+    DisposableEffect(algorithm) {
+        onDispose {
+            runCatching { algorithm.cancel(true) }
         }
     }
 
-    LaunchedEffect(query, searchApps, searchShortcuts, searchContacts, searchFiles, searchWeb) {
+    LaunchedEffect(focusKey) {
+        if (focusKey > 0) {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(query, algorithm) {
         val q = query.trim()
         if (q.isEmpty()) {
-            results = SpotlightResults()
+            runCatching { algorithm.cancel(true) }
+            rows = emptyList()
             return@LaunchedEffect
         }
-        val fetched = withContext(Dispatchers.IO) {
-            val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
-            val userHandle = Process.myUserHandle()
-
-            val appMatches = if (searchApps && launcherApps != null) {
-                runCatching {
-                    launcherApps.getActivityList(null, userHandle)
-                        .filter { it.label?.toString()?.contains(q, ignoreCase = true) == true }
-                        .sortedBy { it.label?.toString()?.lowercase() }
-                        .take(6)
-                        .map { info ->
-                            SpotlightAppResult(
-                                info = info,
-                                label = info.label?.toString().orEmpty(),
-                                icon = drawableToImageBitmap(info.getIcon(0)),
-                            )
-                        }
-                }.getOrDefault(emptyList())
-            } else {
-                emptyList()
-            }
-
-            val shortcutMatches = if (searchShortcuts && launcherApps != null) {
-                try {
-                    val shortcutQuery = LauncherApps.ShortcutQuery().apply {
-                        setQueryFlags(
-                            LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
-                                LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
-                                LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+        val callback = object : SearchCallback<BaseAllAppsAdapter.AdapterItem> {
+            override fun onSearchResult(
+                searchQuery: String,
+                items: ArrayList<BaseAllAppsAdapter.AdapterItem>,
+            ) {
+                val parsed = items
+                    .filterIsInstance<SearchAdapterItem>()
+                    .mapNotNull { adapterItem ->
+                        val target = adapterItem.searchTarget ?: return@mapNotNull null
+                        val action = target.searchAction
+                        val pkg = target.packageName.orEmpty()
+                        val title = action?.title?.toString()?.takeIf { it.isNotBlank() }
+                            ?: if (action == null && pkg.isNotBlank()) {
+                                runCatching {
+                                    val pm = context.packageManager
+                                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                                }.getOrNull()
+                            } else {
+                                null
+                            }
+                            ?: return@mapNotNull null
+                        SpotlightSearchRow(
+                            title = title,
+                            subtitle = action?.subtitle?.toString()?.takeIf { it.isNotBlank() },
+                            target = target,
                         )
                     }
-                    launcherApps.getShortcuts(shortcutQuery, userHandle)
-                        .orEmpty()
-                        .filter { s ->
-                            val shortLbl = s.shortLabel?.toString().orEmpty()
-                            val longLbl = s.longLabel?.toString().orEmpty()
-                            shortLbl.contains(q, ignoreCase = true) || longLbl.contains(q, ignoreCase = true)
-                        }
-                        .sortedBy { (it.shortLabel ?: it.longLabel)?.toString()?.lowercase() }
-                        .take(4)
-                        .map { info ->
-                            val iconDrawable = runCatching {
-                                launcherApps.getShortcutIconDrawable(info, 0)
-                            }.getOrNull()
-                            SpotlightShortcutResult(
-                                info = info,
-                                label = (info.shortLabel ?: info.longLabel)?.toString().orEmpty(),
-                                subtitle = info.`package`,
-                                icon = drawableToImageBitmap(iconDrawable),
-                            )
-                        }
-                } catch (_: Throwable) {
-                    emptyList()
-                }
-            } else {
-                emptyList()
+                rows = parsed
             }
 
-            val contactMatches = if (
-                searchContacts &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) ==
-                PackageManager.PERMISSION_GRANTED
-            ) {
-                try {
-                    val list = mutableListOf<SpotlightContactResult>()
-                    val projection = arrayOf(
-                        ContactsContract.Contacts._ID,
-                        ContactsContract.Contacts.DISPLAY_NAME,
-                    )
-                    context.contentResolver.query(
-                        ContactsContract.Contacts.CONTENT_URI,
-                        projection,
-                        "${ContactsContract.Contacts.DISPLAY_NAME} LIKE ?",
-                        arrayOf("%$q%"),
-                        "${ContactsContract.Contacts.DISPLAY_NAME} ASC",
-                    )?.use { cursor ->
-                        val idIdx = cursor.getColumnIndexOrThrow(ContactsContract.Contacts._ID)
-                        val nameIdx = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME)
-                        while (cursor.moveToNext() && list.size < 4) {
-                            val id = cursor.getString(idIdx) ?: continue
-                            val name = cursor.getString(nameIdx) ?: continue
-                            list.add(SpotlightContactResult(id = id, name = name))
-                        }
-                    }
-                    list
-                } catch (_: Throwable) {
-                    emptyList()
-                }
-            } else {
-                emptyList()
+            override fun clearSearchResult() {
+                rows = emptyList()
             }
-
-            val fileMatches = if (searchFiles) {
-                try {
-                    val list = mutableListOf<SpotlightFileResult>()
-                    val filesUri = MediaStore.Files.getContentUri("external")
-                    val projection = arrayOf(
-                        MediaStore.Files.FileColumns._ID,
-                        MediaStore.Files.FileColumns.DISPLAY_NAME,
-                        MediaStore.Files.FileColumns.MIME_TYPE,
-                    )
-                    context.contentResolver.query(
-                        filesUri,
-                        projection,
-                        "${MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE ?",
-                        arrayOf("%$q%"),
-                        "${MediaStore.Files.FileColumns.DISPLAY_NAME} ASC",
-                    )?.use { cursor ->
-                        val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
-                        val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME)
-                        val mimeIdx = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MIME_TYPE)
-                        while (cursor.moveToNext() && list.size < 4) {
-                            val id = cursor.getLong(idIdx)
-                            val name = cursor.getString(nameIdx) ?: continue
-                            val mime = cursor.getString(mimeIdx)
-                            val itemUri = ContentUris.withAppendedId(filesUri, id)
-                            list.add(SpotlightFileResult(uri = itemUri, name = name, mimeType = mime))
-                        }
-                    }
-                    list
-                } catch (_: Throwable) {
-                    emptyList()
-                }
-            } else {
-                emptyList()
-            }
-
-            SpotlightResults(
-                apps = appMatches,
-                shortcuts = shortcutMatches,
-                contacts = contactMatches,
-                files = fileMatches,
-                webQuery = if (searchWeb) q else null,
-            )
         }
-        results = fetched
+        runCatching { algorithm.doSearch(q, callback) }
     }
 
     Box(
@@ -562,7 +381,7 @@ private fun ChairliftSpotlightContent(
                 )
             }
 
-            if (!results.isEmpty) {
+            if (rows.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     shape = shape,
@@ -578,177 +397,78 @@ private fun ChairliftSpotlightContent(
                             .verticalScroll(rememberScrollState())
                             .padding(vertical = 6.dp),
                     ) {
-                        var hasSectionBefore = false
-
-                        if (results.apps.isNotEmpty()) {
-                            SpotlightSectionHeader("APPS")
-                            results.apps.forEachIndexed { index, app ->
-                                if (index > 0) SpotlightDivider(dividerColor)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .combinedClickable(
-                                            onClick = { onLaunchApp(app.info) },
-                                            onLongClick = {
-                                                val pkg = app.info.componentName.packageName
-                                                if (pkg.isNotBlank()) {
-                                                    ItemInstallQueue.INSTANCE.get(context).queueItem(pkg, app.info.user)
-                                                    Toast.makeText(context, "Added to Home Screen", Toast.LENGTH_SHORT).show()
-                                                }
-                                            },
-                                        )
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                ) {
-                                    if (app.icon != null) {
-                                        Image(
-                                            bitmap = app.icon,
-                                            contentDescription = app.label,
-                                            modifier = Modifier
-                                                .size(34.dp)
-                                                .clip(RoundedCornerShape(8.dp)),
-                                        )
-                                    }
-                                    Text(
-                                        text = app.label,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            hasSectionBefore = true
-                        }
-
-                        if (results.shortcuts.isNotEmpty()) {
-                            if (hasSectionBefore) SpotlightDivider(dividerColor)
-                            SpotlightSectionHeader("SHORTCUTS")
-                            results.shortcuts.forEachIndexed { index, shortcut ->
-                                if (index > 0) SpotlightDivider(dividerColor)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onLaunchShortcut(shortcut.info) }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                ) {
-                                    if (shortcut.icon != null) {
-                                        Image(
-                                            bitmap = shortcut.icon,
-                                            contentDescription = shortcut.label,
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .clip(RoundedCornerShape(7.dp)),
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = shortcut.label,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = shortcut.subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.5f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-                            hasSectionBefore = true
-                        }
-
-                        if (results.contacts.isNotEmpty()) {
-                            if (hasSectionBefore) SpotlightDivider(dividerColor)
-                            SpotlightSectionHeader("CONTACTS")
-                            results.contacts.forEachIndexed { index, contact ->
-                                if (index > 0) SpotlightDivider(dividerColor)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            val contactUri = Uri.withAppendedPath(
-                                                ContactsContract.Contacts.CONTENT_URI,
-                                                contact.id,
-                                            )
-                                            onLaunchIntent(Intent(Intent.ACTION_VIEW, contactUri))
-                                        }
-                                        .padding(horizontal = 16.dp, vertical = 11.dp),
-                                ) {
-                                    Text(
-                                        text = contact.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            hasSectionBefore = true
-                        }
-
-                        if (results.files.isNotEmpty()) {
-                            if (hasSectionBefore) SpotlightDivider(dividerColor)
-                            SpotlightSectionHeader("FILES")
-                            results.files.forEachIndexed { index, file ->
-                                if (index > 0) SpotlightDivider(dividerColor)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-                                                setDataAndType(file.uri, file.mimeType ?: "*/*")
-                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            }
-                                            onLaunchIntent(viewIntent)
-                                        }
-                                        .padding(horizontal = 16.dp, vertical = 11.dp),
-                                ) {
-                                    Text(
-                                        text = file.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            hasSectionBefore = true
-                        }
-
-                        val webQ = results.webQuery
-                        if (!webQ.isNullOrBlank()) {
-                            if (hasSectionBefore) SpotlightDivider(dividerColor)
-                            SpotlightSectionHeader("WEB")
+                        rows.forEachIndexed { index, row ->
+                            if (index > 0) SpotlightDivider(dividerColor)
+                            val target = row.target
+                            val action = target.searchAction
+                            val shortcut = target.shortcutInfo
+                            val pkg = target.packageName.orEmpty()
+                            val user = target.userHandle
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        val webIntent = Intent(
-                                            Intent.ACTION_VIEW,
-                                            Uri.parse("https://www.google.com/search?q=" + Uri.encode(webQ)),
-                                        )
-                                        onLaunchIntent(webIntent)
-                                    }
+                                    .combinedClickable(
+                                        onClick = {
+                                            onDismiss()
+                                            val pi = action?.pendingIntent
+                                            val intent = action?.intent
+                                            when {
+                                                pi != null -> runCatching { pi.send() }
+                                                intent != null -> runCatching {
+                                                    context.startActivity(
+                                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                    )
+                                                }
+                                                shortcut != null -> runCatching {
+                                                    launcherApps?.startShortcut(shortcut, null, null)
+                                                }
+                                                pkg.isNotBlank() -> runCatching {
+                                                    context.packageManager
+                                                        .getLaunchIntentForPackage(pkg)
+                                                        ?.let {
+                                                            context.startActivity(
+                                                                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                            )
+                                                        }
+                                                }
+                                            }
+                                        },
+                                        onLongClick = {
+                                            if (pkg.isNotBlank()) {
+                                                runCatching {
+                                                    ItemInstallQueue.INSTANCE.get(context)
+                                                        .queueItem(pkg, user)
+                                                }.onSuccess {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Added to Home Screen",
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                }
+                                            }
+                                        },
+                                    )
                                     .padding(horizontal = 16.dp, vertical = 11.dp),
                             ) {
-                                Text(
-                                    text = "Search web for \"$webQ\"",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = row.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (!row.subtitle.isNullOrBlank()) {
+                                        Text(
+                                            text = row.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White.copy(alpha = 0.55f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -756,20 +476,6 @@ private fun ChairliftSpotlightContent(
             }
         }
     }
-}
-
-@Composable
-private fun SpotlightSectionHeader(title: String) {
-    Text(
-        text = title,
-        style = TextStyle(
-            color = Color.White.copy(alpha = 0.45f),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.8.sp,
-        ),
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-    )
 }
 
 @Composable
