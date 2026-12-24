@@ -1,6 +1,9 @@
 package app.lawnchair.chairlift
 
 import app.lawnchair.search.adapter.SearchTargetCompat
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -82,6 +85,16 @@ object ChairliftSpotlightOverlay {
     private val cornerRadiusState = mutableIntStateOf(24)
     private val opacityState = mutableIntStateOf(94)
     private val topPaddingState = mutableIntStateOf(24)
+    private var activeAnimator: ValueAnimator? = null
+    private var animGen: Int = 0
+
+    private fun cancelAnim() {
+        animGen += 1
+        activeAnimator?.removeAllListeners()
+        activeAnimator?.cancel()
+        activeAnimator = null
+    }
+    
 
     @Volatile
     private var openFlag: Boolean = false
@@ -104,7 +117,7 @@ object ChairliftSpotlightOverlay {
         topPaddingState.intValue = prefs.chairliftSpotlightTopPadding.get()
 
         val container = ensureOverlay(launcher)
-        container.animate().setListener(null).cancel()
+        cancelAnim()
         container.setBackgroundColor(AndroidColor.TRANSPARENT)
         if (!isOpen) {
             openVersion.intValue += 1
@@ -117,37 +130,47 @@ object ChairliftSpotlightOverlay {
 
     fun setDragTranslationY(translationY: Float) {
         val container = overlayView?.get() ?: return
-        container.animate().setListener(null).cancel()
+        cancelAnim()
         container.translationY = translationY
     }
 
     fun finishDrag(open: Boolean) {
         val container = overlayView?.get() ?: return
-        container.animate().setListener(null).cancel()
+        cancelAnim()
         val launcher = activeLauncher?.get()
         if (open) {
+            val gen = animGen
             openFlag = true
-            container.isClickable = true
-            container.isFocusable = true
-            container.isFocusableInTouchMode = true
             container.visibility = View.VISIBLE
-            container.animate()
-                .translationY(0f)
-                .setDuration(200L)
-                .setInterpolator(DecelerateInterpolator())
-                .withEndAction {
-                    if (openFlag) {
-                        container.requestFocus()
-                        focusVersion.intValue += 1
-                        launcher?.let { l ->
-                            container.findFocus()?.let { view ->
-                                val imm = l.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                                imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+            val animator = ValueAnimator.ofFloat(container.translationY, 0f).apply {
+                duration = 200L
+                interpolator = DecelerateInterpolator()
+                addUpdateListener { anim ->
+                    if (gen == animGen) {
+                        container.translationY = anim.animatedValue as Float
+                    }
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (gen == animGen && openFlag) {
+                            activeAnimator = null
+                            container.isClickable = true
+                            container.isFocusable = true
+                            container.isFocusableInTouchMode = true
+                            container.requestFocus()
+                            focusVersion.intValue += 1
+                            launcher?.let { l ->
+                                container.findFocus()?.let { view ->
+                                    val imm = l.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                                    imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+                                }
                             }
                         }
                     }
-                }
-                .start()
+                })
+            }
+            activeAnimator = animator
+            animator.start()
         } else {
             openFlag = false
             resultsRect = null
@@ -157,23 +180,34 @@ object ChairliftSpotlightOverlay {
             container.isFocusable = false
             container.isFocusableInTouchMode = false
             val travelPx = (container.resources.displayMetrics.density * 220f).coerceAtLeast(300f)
-            container.animate()
-                .translationY(-travelPx)
-                .setDuration(180L)
-                .setInterpolator(DecelerateInterpolator())
-                .withEndAction {
-                    if (!openFlag) {
-                        hideKeyboard(container)
-                        container.clearFocus()
-                        container.isClickable = false
-                        container.isFocusable = false
-                        container.isFocusableInTouchMode = false
-                        container.visibility = View.GONE
-                        container.translationY = 0f
-                        resultsRect = null
+                   val gen = animGen
+            val animator = ValueAnimator.ofFloat(container.translationY, -travelPx).apply {
+                duration = 180L
+                interpolator = DecelerateInterpolator()
+                addUpdateListener { anim ->
+                    if (gen == animGen) {
+                        container.translationY = anim.animatedValue as Float
                     }
                 }
-                .start()
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (gen == animGen && !openFlag) {
+                            activeAnimator = null
+                            hideKeyboard(container)
+                            container.clearFocus()
+                            container.isClickable = false
+                            container.isFocusable = false
+                            container.isFocusableInTouchMode = false
+                            (container.parent as? ViewGroup)?.removeView(container)
+                            container.visibility = View.GONE
+                            container.translationY = 0f
+                            resultsRect = null
+                        }
+                    }
+                })
+            }
+            activeAnimator = animator
+            animator.start()
         }
     }
 
@@ -181,7 +215,7 @@ object ChairliftSpotlightOverlay {
         openFlag = false
         resultsRect = null
         val container = overlayView?.get() ?: return
-        container.animate().setListener(null).cancel()
+        cancelAnim()
         hideKeyboard(container)
         container.clearFocus()
         container.isClickable = false
@@ -189,6 +223,7 @@ object ChairliftSpotlightOverlay {
         container.isFocusableInTouchMode = false
         container.visibility = View.GONE
         container.translationY = 0f
+        (container.parent as? ViewGroup)?.removeView(container)
     }
 
     fun dismiss(launcher: LawnchairLauncher) {
@@ -207,10 +242,24 @@ object ChairliftSpotlightOverlay {
 
     private fun ensureOverlay(launcher: LawnchairLauncher): FrameLayout {
         val existing = overlayView?.get()
-        if (existing != null && existing.parent === launcher.dragLayer) {
-            existing.setBackgroundColor(AndroidColor.TRANSPARENT)
-            return existing
-        }
+       if (existing != null) {
+            if (existing.parent == null) {
+                launcher.dragLayer.addView(
+                    existing,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    ),
+                )
+            }
+            if (existing.parent === launcher.dragLayer) {
+                existing.setBackgroundColor(AndroidColor.TRANSPARENT)
+                existing.isClickable = false
+                existing.isFocusable = false
+                existing.isFocusableInTouchMode = false
+                return existing
+            }
+       }
 
         openFlag = false
 
