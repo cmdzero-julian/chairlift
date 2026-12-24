@@ -46,7 +46,16 @@ class ChairliftAppLibraryTouchController(
                 isOpenFlag = value
             }
     }
-    init { activeController = WeakReference(this) }
+    init {
+        panelViewRef?.get()?.let { stale ->
+            if (stale.context !== launcher) {
+                (stale.parent as? ViewGroup)?.removeView(stale)
+                panelViewRef = null
+                isOpenFlag = false
+            }
+        }
+        activeController = WeakReference(this)
+    }
     private val prefs = PreferenceManager.getInstance(launcher)
     private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop
     private val minFlingVelocity = ViewConfiguration.get(launcher).scaledMinimumFlingVelocity
@@ -74,6 +83,13 @@ class ChairliftAppLibraryTouchController(
 
     private fun ensurePanel(): FrameLayout {
         listOfNotNull(panelContainer, panelViewRef?.get() as? FrameLayout).distinct().forEach { panel ->
+            if (panel.context !== launcher) {
+                (panel.parent as? ViewGroup)?.removeView(panel)
+                if (panelContainer === panel) panelContainer = null
+                if (panelViewRef?.get() === panel) panelViewRef = null
+                return@forEach
+            }
+            panelContainer = panel
             panelViewRef = WeakReference(panel)
             panel.translationY = 0f
             val lp = panel.layoutParams
