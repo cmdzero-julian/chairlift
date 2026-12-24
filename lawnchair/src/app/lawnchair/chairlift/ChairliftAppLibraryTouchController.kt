@@ -143,7 +143,7 @@ class ChairliftAppLibraryTouchController(
                     val panel = ensurePanel()
                     refreshData()
                     panel.animate().cancel()
-                    panel.visibility = View.VISIBLE
+                    panel.visibility = View.VISIBLE; if (isOpen) { launcher.workspace?.visibility = View.VISIBLE; launcher.hotseat?.visibility = View.VISIBLE }
                     startTranslationX = if (isOpen) 0f else screenWidth()
                     draggingPanel = true
                     return true
@@ -169,7 +169,7 @@ class ChairliftAppLibraryTouchController(
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.x - downX
                 panel.translationX = (startTranslationX + dx).coerceIn(0f, width)
-                launcher.workspace?.translationX = panel.translationX - width
+                launcher.workspace?.translationX = panel.translationX - width; launcher.hotseat?.translationX = launcher.workspace?.translationX ?: 0f
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 velocityTracker?.computeCurrentVelocity(1000)
@@ -195,19 +195,19 @@ class ChairliftAppLibraryTouchController(
         val target = if (open) 0f else width
         isOpen = open
         isAppLibraryOpen = open
-        panel.visibility = View.VISIBLE
+        panel.visibility = View.VISIBLE; if (!open) { launcher.workspace?.visibility = View.VISIBLE; launcher.hotseat?.visibility = View.VISIBLE }
         panel.animate()
             .translationX(target)
             .setDuration(220L)
             .setInterpolator(DecelerateInterpolator(1.6f))
             .setUpdateListener {
-                launcher.workspace?.translationX = panel.translationX - width
+                launcher.workspace?.translationX = panel.translationX - width; launcher.hotseat?.translationX = launcher.workspace?.translationX ?: 0f
             }
             .withEndAction {
                 if (!open) {
                     panel.visibility = View.GONE
-                    launcher.workspace?.translationX = 0f
-                }
+                    launcher.workspace?.translationX = 0f; launcher.hotseat?.translationX = 0f
+                } else { launcher.workspace?.visibility = View.INVISIBLE; launcher.hotseat?.visibility = View.INVISIBLE }
             }
             .start()
     }
