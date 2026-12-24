@@ -48,7 +48,7 @@ import app.lawnchair.util.categorizeAppsWithSystemAndGoogle
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.model.ItemInstallQueue
 import com.android.launcher3.model.data.AppInfo
-import com.patrykmichalik.opto.core.firstCached
+import app.lawnchair.preferences2.firstCached
 
 data class ChairliftAppLibraryStyle(
     val cornerRadiusDp: Int = 24,
