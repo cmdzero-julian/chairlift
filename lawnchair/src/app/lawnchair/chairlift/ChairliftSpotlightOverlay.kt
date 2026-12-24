@@ -1,6 +1,6 @@
 package app.lawnchair.chairlift
 
-import android.app.search.SearchTarget
+import app.lawnchair.search.adapter.SearchTargetCompat
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -257,7 +257,7 @@ object ChairliftSpotlightOverlay {
 private data class SpotlightSearchRow(
     val title: String,
     val subtitle: String?,
-    val target: SearchTarget,
+    val target: SearchTargetCompat,
 )
 
 @OptIn(ExperimentalFoundationApi::class)
