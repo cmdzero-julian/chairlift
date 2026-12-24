@@ -85,7 +85,7 @@ object ChairliftSpotlightOverlay {
 
     @Volatile
     private var openFlag: Boolean = false
-    @Volatile private var resultsRect: RectF? = null
+    @Volatile internal var resultsRect: RectF? = null
     fun isInsideResults(x: Float, y: Float): Boolean = isOpen && resultsRect?.contains(x, y) == true
 
     val isOpen: Boolean
@@ -390,7 +390,7 @@ private fun ChairliftSpotlightContent(
             }
 
             if (rows.isNotEmpty()) {
-            DisposableEffect(Unit) { onDispose { resultsRect = null } }
+            DisposableEffect(Unit) { onDispose { ChairliftSpotlightOverlay.resultsRect = null } }
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     shape = shape,
@@ -399,7 +399,7 @@ private fun ChairliftSpotlightContent(
                         .fillMaxWidth()
                     .onGloballyPositioned { coords ->
                         val r = coords.boundsInRoot()
-                        resultsRect = RectF(r.left, r.top, r.right, r.bottom)
+                        ChairliftSpotlightOverlay.resultsRect = RectF(r.left, r.top, r.right, r.bottom)
                     }
                         .border(width = 1.dp, color = bubbleBorder, shape = shape),
                 ) {
