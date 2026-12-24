@@ -1,5 +1,9 @@
 package app.lawnchair.chairlift
 
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -28,6 +32,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +60,9 @@ import app.lawnchair.preferences2.firstCached
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.util.categorizeAppsWithSystemAndGoogle
 import com.android.launcher3.InvariantDeviceProfile
-import com.android.launcher3.model.ItemInstallQueue
+import com.android.launcher3.CellLayout
+import com.android.launcher3.Launcher
+import com.android.launcher3.LauncherSettings
 import com.android.launcher3.model.data.AppInfo
 
 data class ChairliftAppLibraryStyle(
@@ -105,6 +113,19 @@ fun ChairliftAppLibrary(
     val cardColor = Color(android.graphics.Color.argb(alphaValue, android.graphics.Color.red(baseColor), android.graphics.Color.green(baseColor), android.graphics.Color.blue(baseColor)))
     val cardShape = RoundedCornerShape(dockCornerRadius)
 
+    val density = LocalDensity.current
+    val launcher = remember(context) { runCatching { Launcher.getLauncher(context) }.getOrNull() }
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val homeTopPadding = remember(launcher, density, statusBarTop) {
+        val dp = launcher?.deviceProfile
+        if (dp != null) {
+            val topPx = dp.workspacePadding.top + dp.cellLayoutPaddingPx.top + dp.insets.top
+            with(density) { topPx.toDp() }
+        } else {
+            statusBarTop + 12.dp
+        }
+    }
+
     val dp = InvariantDeviceProfile.INSTANCE.get(context).getDeviceProfile(context)
     val homeIconSize = with(LocalDensity.current) { dp.iconSizePx.toDp() }
 
@@ -140,6 +161,8 @@ fun ChairliftAppLibrary(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(activeCategory.second) { app ->
+                            var showMenu by remember { mutableStateOf(false) }
+                            Box {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.combinedClickable(
@@ -148,11 +171,7 @@ fun ChairliftAppLibrary(
                                         onLaunchApp(app)
                                     },
                                     onLongClick = {
-                                        val pkg = app.targetComponent?.packageName ?: return@combinedClickable
-                                        runCatching {
-                                            ItemInstallQueue.INSTANCE.get(context).queueItem(pkg, app.user)
-                                            Toast.makeText(context, "Added to Home Screen", Toast.LENGTH_SHORT).show()
-                                        }
+                                        showMenu = true
                                     },
                                 ),
                             ) {
@@ -166,6 +185,8 @@ fun ChairliftAppLibrary(
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center,
                                 )
+                            }
+                            AppLongPressMenu(expanded = showMenu, app = app, onDismiss = { showMenu = false })
                             }
                         }
                     }
@@ -181,7 +202,7 @@ fun ChairliftAppLibrary(
                     columns = GridCells.Fixed(columns.coerceAtLeast(1)),
                     modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(
-                                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp,
+                                    top = homeTopPadding,
                                     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 36.dp,
                                 ),
                     verticalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
@@ -276,7 +297,7 @@ private fun CategoryAppTile(
     onLaunch: (AppInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
+    var showMenu by remember { mutableStateOf(false) }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -286,17 +307,101 @@ private fun CategoryAppTile(
                 enabled = app != null,
                 onClick = { app?.let(onLaunch) },
                 onLongClick = {
-                    val target = app ?: return@combinedClickable
-                    val pkg = target.targetComponent?.packageName ?: return@combinedClickable
-                    runCatching {
-                        ItemInstallQueue.INSTANCE.get(context).queueItem(pkg, target.user)
-                        Toast.makeText(context, "Added to Home Screen", Toast.LENGTH_SHORT).show()
-                    }
+                    if (app != null) showMenu = true
                 },
             ),
     ) {
         if (app != null) {
             ChairliftAppIcon(app = app, iconSize = iconSize)
+            AppLongPressMenu(
+                expanded = showMenu,
+                app = app,
+                onDismiss = { showMenu = false },
+            )
+        }
+    }
+}
+
+private fun addAppToHomeScreen(context: android.content.Context, app: AppInfo): Boolean {
+    val launcher = runCatching { Launcher.getLauncher(context) }.getOrNull() ?: return false
+    val workspace = launcher.workspace ?: return false
+    val cellXY = IntArray(2)
+    var targetScreenId = -1
+    for (i in 0 until workspace.pageCount) {
+        val cl = workspace.getChildAt(i) as? CellLayout ?: continue
+        if (cl.findCellForSpan(cellXY, 1, 1)) {
+            targetScreenId = workspace.getScreenIdForPageIndex(i)
+            break
+        }
+    }
+    if (targetScreenId == -1) return false
+    val wsItem = app.makeWorkspaceItem(context)
+    launcher.modelWriter.addItemToDatabase(
+        wsItem,
+        LauncherSettings.Favorites.CONTAINER_DESKTOP,
+        targetScreenId,
+        cellXY[0],
+        cellXY[1],
+    )
+    launcher.bindItemsAdded(listOf(wsItem))
+    return true
+}
+
+@Composable
+private fun AppLongPressMenu(
+    expanded: Boolean,
+    app: AppInfo,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val pkg = app.targetComponent?.packageName
+    val isSystemApp = remember(pkg, context) {
+        if (pkg == null) true
+        else runCatching {
+            (context.packageManager.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_SYSTEM) != 0
+        }.getOrDefault(true)
+    }
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+    ) {
+        DropdownMenuItem(
+            text = { Text("Add to Home Screen") },
+            onClick = {
+                val added = addAppToHomeScreen(context, app)
+                Toast.makeText(
+                    context,
+                    if (added) "Added to Home Screen" else "No empty space on Home Screen",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                onDismiss()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("App Info") },
+            onClick = {
+                if (pkg != null) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)),
+                        )
+                    }
+                }
+                onDismiss()
+            },
+        )
+        if (!isSystemApp && pkg != null) {
+            DropdownMenuItem(
+                text = { Text("Uninstall") },
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)),
+                        )
+                    }
+                    onDismiss()
+                },
+            )
         }
     }
 }
