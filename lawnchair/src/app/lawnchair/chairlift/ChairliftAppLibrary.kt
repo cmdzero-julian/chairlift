@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,10 +73,23 @@ fun ChairliftAppLibrary(
     val prefs2 = preferenceManager2()
     var expandedCategory by remember { mutableStateOf<Pair<String, List<AppInfo>>?>(null) }
 
+    DisposableEffect(Unit) {
+        onDispose {
+            expandedCategory = null
+        }
+    }
+
     val categories = remember(apps, context) {
         categorizeAppsWithSystemAndGoogle(apps, context)
             .entries
             .sortedByDescending { it.value.size }
+    }
+
+    LaunchedEffect(categories) {
+        val current = expandedCategory ?: return@LaunchedEffect
+        if (categories.none { it.key == current.first }) {
+            expandedCategory = null
+        }
     }
 
     val columns = if (style.isUnfolded) style.columnsUnfolded else style.columnsFolded
@@ -128,8 +143,10 @@ fun ChairliftAppLibrary(
                                     },
                                     onLongClick = {
                                         val pkg = app.targetComponent?.packageName ?: return@combinedClickable
-                                        ItemInstallQueue.INSTANCE.get(context).queueItem(pkg, app.user)
-                                        Toast.makeText(context, "Added to Home Screen", Toast.LENGTH_SHORT).show()
+                                        runCatching {
+                                            ItemInstallQueue.INSTANCE.get(context).queueItem(pkg, app.user)
+                                            Toast.makeText(context, "Added to Home Screen", Toast.LENGTH_SHORT).show()
+                                        }
                                     },
                                 ),
                             ) {
@@ -261,8 +278,10 @@ private fun CategoryAppTile(
                 onLongClick = {
                     val target = app ?: return@combinedClickable
                     val pkg = target.targetComponent?.packageName ?: return@combinedClickable
-                    ItemInstallQueue.INSTANCE.get(context).queueItem(pkg, target.user)
-                    Toast.makeText(context, "Added to Home Screen", Toast.LENGTH_SHORT).show()
+                    runCatching {
+                        ItemInstallQueue.INSTANCE.get(context).queueItem(pkg, target.user)
+                        Toast.makeText(context, "Added to Home Screen", Toast.LENGTH_SHORT).show()
+                    }
                 },
             ),
     ) {
@@ -277,11 +296,11 @@ private fun ChairliftAppIcon(
     app: AppInfo,
     iconSize: Dp,
 ) {
-    val iconBitmap = remember(app) {
-        val raw = app.bitmap?.icon
-        if (raw != null && !raw.isRecycled) raw.asImageBitmap() else null
+    val rawBitmap = app.bitmap?.icon
+    val iconBitmap = remember(app, rawBitmap) {
+        if (rawBitmap != null && !rawBitmap.isRecycled) rawBitmap.asImageBitmap() else null
     }
-    if (iconBitmap != null) {
+    if (iconBitmap != null && rawBitmap != null && !rawBitmap.isRecycled) {
         Image(
             bitmap = iconBitmap,
             contentDescription = app.title?.toString(),
