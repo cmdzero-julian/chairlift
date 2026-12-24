@@ -49,6 +49,9 @@ class GoogleFontsListing @Inject constructor(
         getAdditionalFonts().forEach {
             fonts.add(GoogleFontInfo(it, listOf("regular", "italic", "500", "500italic", "700", "700italic")))
         }
+        if (fonts.none { it.family == "Geist" }) {
+            fonts.add(GoogleFontInfo("Geist", listOf("regular", "italic", "500", "500italic", "700", "700italic")))
+        }
         fonts.sort()
         return fonts
     }
