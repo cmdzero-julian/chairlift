@@ -17,10 +17,12 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +32,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -52,14 +56,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.lawnchair.LawnchairLauncher
@@ -317,6 +324,25 @@ private data class SpotlightSearchRow(
     val target: SearchTargetCompat,
 )
 
+private fun spotlightSectionLabel(row: SpotlightSearchRow): String {
+    val target = row.target
+    val rt = target.resultType
+    return when {
+        rt == SearchTargetCompat.RESULT_TYPE_SUGGESTIONS ||
+            rt == SearchTargetCompat.RESULT_TYPE_REDIRECTION ||
+            row.title.startsWith("Search web", ignoreCase = true) -> "WEB"
+        rt == SearchTargetCompat.RESULT_TYPE_APPLICATION -> "APPS"
+        rt == SearchTargetCompat.RESULT_TYPE_SHORTCUT -> "SHORTCUTS"
+        rt == SearchTargetCompat.RESULT_TYPE_SETTING_TILE ||
+            rt == SearchTargetCompat.RESULT_TYPE_SEARCH_SETTINGS -> "SETTINGS"
+        rt == SearchTargetCompat.RESULT_TYPE_CONTACT_TILE -> "CONTACTS"
+        rt == SearchTargetCompat.RESULT_TYPE_FILE_TILE -> "FILES"
+        target.shortcutInfo != null -> "SHORTCUTS"
+        !target.packageName.isNullOrBlank() && target.searchAction == null -> "APPS"
+        else -> "WEB"
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChairliftSpotlightContent(
@@ -337,6 +363,9 @@ private fun ChairliftSpotlightContent(
 
     var query by remember(openKey) { mutableStateOf("") }
     var rows by remember(openKey) { mutableStateOf<List<SpotlightSearchRow>>(emptyList()) }
+    val sortedRows = remember(rows) {
+        rows.sortedBy { if (spotlightSectionLabel(it) == "WEB") 1 else 0 }
+    }
     val focusRequester = remember { FocusRequester() }
     val shape = RoundedCornerShape(cornerRadiusDp.dp)
     val bubbleFill = Color(0xFF1C1C1E).copy(alpha = opacityPercent.coerceIn(10, 100) / 100f)
@@ -403,7 +432,11 @@ private fun ChairliftSpotlightContent(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Transparent)
-            .clickable(onClick = onDismiss),
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = onDismiss,
+            ),
     ) {
         Column(
             modifier = Modifier
@@ -415,22 +448,23 @@ private fun ChairliftSpotlightContent(
                 contentAlignment = Alignment.CenterStart,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 58.dp)
                     .clip(shape)
                     .background(bubbleFill)
                     .border(width = 1.dp, color = bubbleBorder, shape = shape)
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
                 if (query.isEmpty()) {
                     Text(
                         text = "Search",
-                        style = TextStyle(color = Color.White.copy(alpha = 0.45f), fontSize = 16.sp),
+                        style = TextStyle(color = Color.White.copy(alpha = 0.45f), fontSize = 17.sp),
                     )
                 }
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                    textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
                     cursorBrush = SolidColor(Color.White),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -438,7 +472,7 @@ private fun ChairliftSpotlightContent(
                 )
             }
 
-            if (rows.isNotEmpty()) {
+            if (sortedRows.isNotEmpty()) {
             DisposableEffect(Unit) { onDispose { ChairliftSpotlightOverlay.resultsRect = null } }
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
@@ -459,8 +493,27 @@ private fun ChairliftSpotlightContent(
                             .verticalScroll(rememberScrollState())
                             .padding(vertical = 6.dp),
                     ) {
-                        rows.forEachIndexed { index, row ->
-                            if (index > 0) SpotlightDivider(dividerColor)
+                        var lastSection: String? = null
+                        sortedRows.forEachIndexed { index, row ->
+                            val section = spotlightSectionLabel(row)
+                            if (section != lastSection) {
+                                if (lastSection != null) SpotlightDivider(dividerColor)
+                                Text(
+                                    text = section,
+                                    color = Color.White.copy(alpha = 0.45f),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = if (lastSection == null) 8.dp else 10.dp,
+                                        bottom = 4.dp,
+                                    ),
+                                )
+                                lastSection = section
+                            } else if (index > 0) {
+                                SpotlightDivider(dividerColor)
+                            }
                             val target = row.target
                             val action = target.searchAction
                             val shortcut = target.shortcutInfo
@@ -513,6 +566,23 @@ private fun ChairliftSpotlightContent(
                                     )
                                     .padding(horizontal = 16.dp, vertical = 11.dp),
                             ) {
+                                if ((section == "APPS" || section == "SHORTCUTS") && pkg.isNotBlank()) {
+                                    val appIcon = remember(pkg) {
+                                        runCatching {
+                                            context.packageManager.getApplicationIcon(pkg).toBitmap().asImageBitmap()
+                                        }.getOrNull()
+                                    }
+                                    if (appIcon != null) {
+                                        Image(
+                                            bitmap = appIcon,
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(8.dp)),
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                    }
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = row.title,
