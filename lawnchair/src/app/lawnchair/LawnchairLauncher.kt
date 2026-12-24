@@ -256,7 +256,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onNewIntent(intent: Intent?) {
-        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide()
+        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide(); app.lawnchair.chairlift.ChairliftAppLibraryTouchController.forceClose(this)
         if (intent != null && intent.action == LawnchairShortcutActivity.START_ACTION) {
             val handlerString = intent.getStringExtra(LawnchairShortcutActivity.EXTRA_HANDLER)
             val config = handlerString?.let { GestureHandlerConfig.fromString(it) }
@@ -267,7 +267,8 @@ class LawnchairLauncher : QuickstepLauncher() {
 
         super.onNewIntent(intent)
     }
-
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus && !app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) { workspace?.visibility = android.view.View.VISIBLE; workspace?.translationX = 0f; hotseat?.visibility = android.view.View.VISIBLE; hotseat?.translationX = 0f } }
+    
     override fun collectStateHandlers(out: MutableList<StateHandler<LauncherState>>) {
         super.collectStateHandlers(out)
         out.add(SearchBarStateHandler(this))
@@ -472,7 +473,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onResume() {
-        super.onResume(); if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
+        super.onResume(); if (!app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) { workspace?.visibility = android.view.View.VISIBLE; workspace?.translationX = 0f; hotseat?.visibility = android.view.View.VISIBLE; hotseat?.translationX = 0f }; if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
         restartIfPending()
         refreshPredictionContainersFromModel()
 
@@ -495,7 +496,7 @@ class LawnchairLauncher : QuickstepLauncher() {
             },
         )
     }
-    override fun onStateSetStart(state: LauncherState) { super.onStateSetStart(state); if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f; if (state == LauncherState.ALL_APPS) { stateManager.goToState(LauncherState.NORMAL, false) } } }
+    override fun onStateSetStart(state: LauncherState) { super.onStateSetStart(state); if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f; if (state == LauncherState.ALL_APPS) { dragLayer?.post { if (stateManager.state == LauncherState.ALL_APPS) { stateManager.goToState(LauncherState.NORMAL, false) } } } } }
     override fun onStateSetEnd(state: LauncherState) { if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
         if (state == LauncherState.ALL_APPS && prefs.chairliftAppLibraryEnabled.get()) {
             stateManager.goToState(LauncherState.NORMAL, false)
