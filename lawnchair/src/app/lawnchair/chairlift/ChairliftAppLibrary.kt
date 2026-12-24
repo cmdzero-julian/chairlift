@@ -105,7 +105,7 @@ fun ChairliftAppLibrary(
                                 .aspectRatio(1f)
                                 .clip(cardShape)
                                 .background(cardBrush)
-                                .border(width = 1.dp, brush = frostedBorder, shape = cardShape)
+                                
                                 .clickable { expandedCategory = categoryName to categoryApps }
                                 .padding(12.dp),
                         ) {
@@ -176,7 +176,7 @@ fun ChairliftAppLibrary(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.52f))
+                    .background(Color.Transparent)
                     .clickable { expandedCategory = null }
                     .padding(24.dp),
             ) {
@@ -185,7 +185,7 @@ fun ChairliftAppLibrary(
                         .fillMaxWidth()
                         .clip(cardShape)
                         .background(cardBrush)
-                        .border(width = 1.dp, brush = frostedBorder, shape = cardShape)
+                        
                         .clickable(enabled = false) {}
                         .padding(20.dp),
                 ) {
