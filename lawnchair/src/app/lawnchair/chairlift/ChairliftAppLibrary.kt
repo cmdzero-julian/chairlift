@@ -42,13 +42,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lawnchair.preferences.preferenceManager
+import app.lawnchair.preferences2.firstCached
 import app.lawnchair.preferences2.preferenceManager2
-import app.lawnchair.qsb.getHotseatBackgroundColor
 import app.lawnchair.util.categorizeAppsWithSystemAndGoogle
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.model.ItemInstallQueue
 import com.android.launcher3.model.data.AppInfo
-import app.lawnchair.preferences2.firstCached
 
 data class ChairliftAppLibraryStyle(
     val cornerRadiusDp: Int = 24,
@@ -79,105 +78,16 @@ fun ChairliftAppLibrary(
     }
 
     val columns = if (style.isUnfolded) style.columnsUnfolded else style.columnsFolded
-    val dockColorInt = getHotseatBackgroundColor(context, themed = false)
-    val dockAlpha = prefs.hotseatBGAlpha.get().coerceIn(0, 100) / 100f
+    val baseColor = prefs2.hotseatBackgroundColor.firstCached().colorPreferenceEntry.lightColor(context)
+    val alphaValue = (prefs.hotseatBGAlpha.get().coerceIn(0, 100) * 255) / 100
     val dockCornerRadius = prefs2.hotseatBackgroundCornerRadius.firstCached().dp
-    val cardColor = Color(dockColorInt).copy(alpha = dockAlpha)
+    val cardColor = Color(android.graphics.Color.argb(alphaValue, android.graphics.Color.red(baseColor), android.graphics.Color.green(baseColor), android.graphics.Color.blue(baseColor)))
     val cardShape = RoundedCornerShape(dockCornerRadius)
 
     val dp = InvariantDeviceProfile.INSTANCE.get(context).getDeviceProfile(context)
     val homeIconSize = with(LocalDensity.current) { dp.iconSizePx.toDp() }
 
     Box(modifier = modifier.fillMaxSize().background(Color.Transparent)) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = style.topPaddingDp.dp, start = if (style.isUnfolded) 28.dp else 16.dp, end = if (style.isUnfolded) 28.dp else 16.dp),
-        ) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns.coerceAtLeast(1)),
-                contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
-            ) {
-                items(categories, key = { it.key }) { (categoryName, categoryApps) ->
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .clip(cardShape)
-                                .background(cardColor)
-                                .clickable { expandedCategory = categoryName to categoryApps }
-                                .padding(12.dp),
-                        ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                                ) {
-                                    CategoryAppTile(
-                                        app = categoryApps.getOrNull(0),
-                                        iconSize = homeIconSize,
-                                        onLaunch = onLaunchApp,
-                                        modifier = Modifier.weight(1f).fillMaxSize(),
-                                    )
-                                    CategoryAppTile(
-                                        app = categoryApps.getOrNull(1),
-                                        iconSize = homeIconSize,
-                                        onLaunch = onLaunchApp,
-                                        modifier = Modifier.weight(1f).fillMaxSize(),
-                                    )
-                                }
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                                ) {
-                                    CategoryAppTile(
-                                        app = categoryApps.getOrNull(2),
-                                        iconSize = homeIconSize,
-                                        onLaunch = onLaunchApp,
-                                        modifier = Modifier.weight(1f).fillMaxSize(),
-                                    )
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxSize()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Color.White.copy(alpha = 0.08f))
-                                            .clickable { expandedCategory = categoryName to categoryApps },
-                                    ) {
-                                        Text(
-                                            text = if (categoryApps.size > 3) "+${categoryApps.size - 3}" else "",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color.White.copy(alpha = 0.92f),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = categoryName,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.92f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-
         val activeCategory = expandedCategory
         if (activeCategory != null) {
             Box(
@@ -234,6 +144,95 @@ fun ChairliftAppLibrary(
                                     textAlign = TextAlign.Center,
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = style.topPaddingDp.dp, start = if (style.isUnfolded) 28.dp else 16.dp, end = if (style.isUnfolded) 28.dp else 16.dp),
+            ) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns.coerceAtLeast(1)),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
+                ) {
+                    items(categories, key = { it.key }) { (categoryName, categoryApps) ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f)
+                                    .clip(cardShape)
+                                    .background(cardColor)
+                                    .clickable { expandedCategory = categoryName to categoryApps }
+                                    .padding(12.dp),
+                            ) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxSize(),
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    ) {
+                                        CategoryAppTile(
+                                            app = categoryApps.getOrNull(0),
+                                            iconSize = homeIconSize,
+                                            onLaunch = onLaunchApp,
+                                            modifier = Modifier.weight(1f).fillMaxSize(),
+                                        )
+                                        CategoryAppTile(
+                                            app = categoryApps.getOrNull(1),
+                                            iconSize = homeIconSize,
+                                            onLaunch = onLaunchApp,
+                                            modifier = Modifier.weight(1f).fillMaxSize(),
+                                        )
+                                    }
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    ) {
+                                        CategoryAppTile(
+                                            app = categoryApps.getOrNull(2),
+                                            iconSize = homeIconSize,
+                                            onLaunch = onLaunchApp,
+                                            modifier = Modifier.weight(1f).fillMaxSize(),
+                                        )
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color.White.copy(alpha = 0.08f))
+                                                .clickable { expandedCategory = categoryName to categoryApps },
+                                        ) {
+                                            Text(
+                                                text = if (categoryApps.size > 3) "+${categoryApps.size - 3}" else "",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color.White.copy(alpha = 0.92f),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = categoryName,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White.copy(alpha = 0.92f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
