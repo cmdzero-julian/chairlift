@@ -44,7 +44,7 @@ class ChairliftSpotlightTouchController(
             // Safeguard: if open state disagrees with actual launcher state, hide cleanly
             if (ChairliftSpotlightOverlay.isOpen && !launcher.isInState(LauncherState.NORMAL)) {
                 ChairliftSpotlightOverlay.hide()
-            }
+            }; if (!ChairliftSpotlightOverlay.isOpen && !ChairliftAppLibraryTouchController.isAppLibraryOpen) { resetTracking(); launcher.workspace?.visibility = android.view.View.VISIBLE; launcher.workspace?.translationX = 0f; launcher.hotseat?.visibility = android.view.View.VISIBLE; launcher.hotseat?.translationX = 0f }
         }
 
         if (ChairliftSpotlightOverlay.isOpen && ev.actionMasked == MotionEvent.ACTION_DOWN) {
