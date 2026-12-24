@@ -391,11 +391,7 @@ private fun ChairliftSpotlightContent(
     val focusRequester = remember { FocusRequester() }
     val shape = RoundedCornerShape(cornerRadiusDp.dp)
     val isDark = isSystemInDarkTheme()
-    val bubbleFill = if (isDark) {
-        Color.Black.copy(alpha = opacityPercent.coerceIn(10, 100) / 100f)
-    } else {
-        Color.White.copy(alpha = opacityPercent.coerceIn(10, 100) / 100f)
-    }
+    val bubbleFill = if (isDark) Color.Black else Color.White
     val bubbleBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
     val dividerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
     val primaryTextColor = if (isDark) Color.White else Color.Black
