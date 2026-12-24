@@ -201,7 +201,7 @@ object ChairliftSpotlightOverlay {
                             (container.parent as? ViewGroup)?.removeView(container)
                             container.visibility = View.GONE
                             container.translationY = 0f
-                            resultsRect = null
+                            resultsRect = null; activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
                         }
                     }
                 })
@@ -223,7 +223,7 @@ object ChairliftSpotlightOverlay {
         container.isFocusableInTouchMode = false
         container.visibility = View.GONE
         container.translationY = 0f
-        (container.parent as? ViewGroup)?.removeView(container)
+        (container.parent as? ViewGroup)?.removeView(container); activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
     }
 
     fun dismiss(launcher: LawnchairLauncher) {
