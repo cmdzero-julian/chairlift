@@ -974,6 +974,17 @@ public class DeviceProfile {
         }
         hotseatQsbWidth = calculateQsbWidth(hotseatBorderSpace);
 
+        // Chairlift: align dock icon pitch to workspace grid columns on both folded and unfolded displays
+        if (!isVerticalBarLayout() && !isQsbInline) {
+            int workspacePitch = getCellSize().x + cellLayoutBorderSpacePx.x;
+            int maxAllowedWidth = mDeviceProperties.getAvailableWidthPx()
+                    - Math.abs(workspacePadding.width())
+                    - Math.abs(cellLayoutPaddingPx.width());
+            if (getIconToIconWidthForColumns(Math.max(1, numShownHotseatIcons)) <= maxAllowedWidth) {
+                hotseatBorderSpace = Math.max(0, workspacePitch - iconSizePx);
+            }
+        }
+
         // Spaces should be correct when the nav buttons are not inline
         if (!getHotseatProfile().getAreNavButtonsInline()) {
             return;
@@ -1958,7 +1969,13 @@ public class DeviceProfile {
 
         } else if (mIsScalableGrid) {
             int iconExtraSpacePx = iconSizePx - getIconVisibleSizePx(iconSizePx);
-            int sideSpacing = (mDeviceProperties.getAvailableWidthPx() - (hotseatQsbWidth + iconExtraSpacePx)) / 2;
+            int n = Math.max(1, numShownHotseatIcons);
+            int spanWidth = getIconToIconWidthForColumns(n);
+            int maxAllowedWidth = mDeviceProperties.getAvailableWidthPx()
+                    - Math.abs(workspacePadding.width())
+                    - Math.abs(cellLayoutPaddingPx.width());
+            int effectiveWidth = Math.min(spanWidth, maxAllowedWidth);
+            int sideSpacing = Math.max(0, (mDeviceProperties.getAvailableWidthPx() - effectiveWidth) / 2);
             hotseatBarPadding.set(sideSpacing,
                     0,
                     sideSpacing,
