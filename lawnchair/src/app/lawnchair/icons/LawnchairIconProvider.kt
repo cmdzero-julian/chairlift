@@ -20,8 +20,8 @@ import android.content.pm.PackageItemInfo
 import android.content.res.Resources
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
+
+
 import android.os.Handler
 import android.os.UserHandle
 import android.os.UserManager
@@ -58,7 +58,7 @@ class LawnchairIconProvider @Inject constructor(
     themeManager,
 ) {
     private val prefs = PreferenceManager.getInstance(context)
-    private val themedIconsEnabled get() = prefs.themedIcons.get()
+    private val themedIconsEnabled get() = false
 
     private val iconPackPref = prefs.iconPackPackage
     private val themedIconSourcePref = prefs.themedIconPackPackage
@@ -161,7 +161,7 @@ class LawnchairIconProvider @Inject constructor(
         val systemIcon = super.getIcon(info, appInfo, iconDpi)
         val baseIcon = iconPackIcon ?: systemIcon
 
-        if (prefs.forceIconMonochrome.get() && baseIcon !is ClockDrawableWrapper) {
+        if (false) {
             return iconPackIcon?.let {
                 ExtendedBitmapDrawable.withMonochromeSource(
                     baseIcon,
@@ -178,7 +178,7 @@ class LawnchairIconProvider @Inject constructor(
                 componentName,
                 iconEntry,
                 iconDpi,
-            ) ?: return run { val matrix = ColorMatrix().apply { setSaturation(0f) }; baseIcon.mutate().apply { colorFilter = ColorMatrixColorFilter(matrix) } }
+            ) ?: return baseIcon
 
         return ExtendedBitmapDrawable.withMonochrome(
             baseIcon,
@@ -217,7 +217,7 @@ class LawnchairIconProvider @Inject constructor(
 
             else -> {
                 // regular icon
-                val systemThemedIcon = componentName?.let { ThemedIconCompat.getThemedIcon(context, it) }
+                val systemThemedIcon: Drawable? = null
                 val themedIconSourceThemedIcon = getThemeDataForPackage(packageName)?.loadPaddedDrawable()
 
                 if (prioritizeThemedIconSource) {
@@ -251,7 +251,7 @@ class LawnchairIconProvider @Inject constructor(
         if (prefs.forceIconMonochrome.get()) {
             return null
         }
-        return themeMap[packageName]
+        return null
     }
 
     override fun getThemedIconMap(): MutableMap<String, ThemeData> {
