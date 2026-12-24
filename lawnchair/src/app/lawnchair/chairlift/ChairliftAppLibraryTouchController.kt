@@ -73,7 +73,7 @@ class ChairliftAppLibraryTouchController(
     private val cachedStyle = mutableStateOf(ChairliftAppLibraryStyle())
 
     private fun ensurePanel(): FrameLayout {
-        listOfNotNull(panelContainer, panelViewRef?.get()).distinct().forEach { panel ->
+        listOfNotNull(panelContainer, panelViewRef?.get() as? FrameLayout).distinct().forEach { panel ->
             panelViewRef = WeakReference(panel)
             panel.translationY = 0f
             val lp = panel.layoutParams
