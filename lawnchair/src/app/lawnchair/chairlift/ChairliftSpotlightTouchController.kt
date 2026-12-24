@@ -29,6 +29,19 @@ class ChairliftSpotlightTouchController(
         }
 
     override fun onControllerInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+            resetTracking()
+            return false
+        }
+
+        if (ChairliftSpotlightOverlay.isOpen && ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            resetTracking()
+            downX = ev.x
+            downY = ev.y
+            velocityTracker = VelocityTracker.obtain().also { it.addMovement(ev) }
+            return false
+        }
+
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 resetTracking()
@@ -130,6 +143,8 @@ class ChairliftSpotlightTouchController(
         intercepting = false
         draggingToOpen = false
         draggingToClose = false
+        downX = 0f
+        downY = 0f
         velocityTracker?.recycle()
         velocityTracker = null
     }
