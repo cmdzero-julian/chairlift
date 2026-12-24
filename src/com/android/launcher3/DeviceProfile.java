@@ -975,7 +975,7 @@ public class DeviceProfile {
         hotseatQsbWidth = calculateQsbWidth(hotseatBorderSpace);
 
         // Chairlift: align dock icon pitch to workspace grid columns on both folded and unfolded displays
-        if (!isVerticalBarLayout() && !isQsbInline) {
+        if (!isVerticalBarLayout()) {
             int workspacePitch = getCellSize().x + cellLayoutBorderSpacePx.x;
             int maxAllowedWidth = mDeviceProperties.getAvailableWidthPx()
                     - Math.abs(workspacePadding.width())
@@ -1943,29 +1943,17 @@ public class DeviceProfile {
             int hotseatBarTopPadding =
                     hotseatBarSizePx - hotseatBarBottomPadding - hotseatCellHeightPx * numHotseatRows;
 
-            int hotseatWidth = getHotseatRequiredWidth();
-            int startSpacing;
-            int endSpacing;
-            // Hotseat aligns to the left with nav buttons
-            if (getHotseatProfile().getBarEndOffset() > 0) {
-                startSpacing = getHotseatProfile().getInlineNavButtonsEndSpacingPx();
-                endSpacing = mDeviceProperties.getAvailableWidthPx() - hotseatWidth - startSpacing + hotseatBorderSpace;
-            } else {
-                startSpacing = (mDeviceProperties.getAvailableWidthPx() - hotseatWidth) / 2;
-                endSpacing = startSpacing;
-            }
-            startSpacing += getAdditionalQsbSpace();
-
+int n = Math.max(1, numShownHotseatIcons);
+            int spanWidth = getIconToIconWidthForColumns(n);
+            int maxAllowedWidth = mDeviceProperties.getAvailableWidthPx()
+                    - Math.abs(workspacePadding.width())
+                - Math.abs(cellLayoutPaddingPx.width());
+            int effectiveWidth = Math.min(spanWidth, maxAllowedWidth);
+            int sideSpacing = Math.max(0, (mDeviceProperties.getAvailableWidthPx() - effectiveWidth) / 2);
+            hotseatBarPadding.left = sideSpacing;
+            hotseatBarPadding.right = sideSpacing;
             hotseatBarPadding.top = hotseatBarTopPadding;
             hotseatBarPadding.bottom = hotseatBarBottomPadding;
-            boolean isRtl = Utilities.isRtl(context.getResources());
-            if (isRtl) {
-                hotseatBarPadding.left = endSpacing;
-                hotseatBarPadding.right = startSpacing;
-            } else {
-                hotseatBarPadding.left = startSpacing;
-                hotseatBarPadding.right = endSpacing;
-            }
 
         } else if (mIsScalableGrid) {
             int iconExtraSpacePx = iconSizePx - getIconVisibleSizePx(iconSizePx);
