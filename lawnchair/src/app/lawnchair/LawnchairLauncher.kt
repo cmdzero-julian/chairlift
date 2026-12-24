@@ -472,7 +472,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onResume() {
-        super.onResume()
+        super.onResume(); if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
         restartIfPending()
         refreshPredictionContainersFromModel()
 
@@ -495,8 +495,8 @@ class LawnchairLauncher : QuickstepLauncher() {
             },
         )
     }
-
-    override fun onStateSetEnd(state: LauncherState) {
+    override fun onStateSetStart(state: LauncherState) { super.onStateSetStart(state); if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f; if (state == LauncherState.ALL_APPS) { stateManager.goToState(LauncherState.NORMAL, false) } } }
+    override fun onStateSetEnd(state: LauncherState) { if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
         if (state == LauncherState.ALL_APPS && prefs.chairliftAppLibraryEnabled.get()) {
             stateManager.goToState(LauncherState.NORMAL, false)
             return
