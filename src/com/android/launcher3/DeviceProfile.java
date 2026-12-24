@@ -927,6 +927,7 @@ public class DeviceProfile {
                     + hotseatQsbSpace
                     + getHotseatProfile().getQsbVisualHeight()
                     + hotseatBarBottomSpacePx
+                    + space
                     + extraRowsHeight;
         } else {
             hotseatBarSizePx = hotseatIconSizePx
@@ -1952,7 +1953,7 @@ int n = Math.max(1, numShownHotseatIcons);
             int sideSpacing = Math.max(0, (mDeviceProperties.getAvailableWidthPx() - effectiveWidth) / 2);
             hotseatBarPadding.left = sideSpacing;
             hotseatBarPadding.right = sideSpacing;
-            hotseatBarPadding.top = hotseatBarTopPadding;
+            hotseatBarPadding.top = 0;
             hotseatBarPadding.bottom = hotseatBarBottomPadding;
 
         } else if (mIsScalableGrid) {
@@ -2060,11 +2061,7 @@ int n = Math.max(1, numShownHotseatIcons);
      * Returns the number of pixels the hotseat is translated from the bottom of the screen.
      */
     private int getHotseatBarBottomPadding() {
-        if (isQsbOnTop() || isQsbInline) { // LC-Note: isQsbOnTop
-            return hotseatBarBottomSpacePx - (Math.abs(hotseatCellHeightPx - iconSizePx) / 2);
-        } else {
-            return hotseatBarSizePx - hotseatCellHeightPx * numHotseatRows;
-        }
+        return Math.max(0, hotseatBarSizePx - hotseatCellHeightPx * numHotseatRows);
     }
 
     /**
