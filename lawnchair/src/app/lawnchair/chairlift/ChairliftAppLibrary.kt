@@ -181,7 +181,7 @@ fun ChairliftAppLibrary(
                     columns = GridCells.Fixed(columns.coerceAtLeast(1)),
                     modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(
-                                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + (style.topPaddingDp + 16).dp,
+                                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp,
                                     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 36.dp,
                                 ),
                     verticalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
