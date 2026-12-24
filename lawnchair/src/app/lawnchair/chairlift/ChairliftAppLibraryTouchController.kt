@@ -17,6 +17,7 @@ import app.lawnchair.preferences.PreferenceManager
 import com.android.launcher3.LauncherState
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.util.TouchController
+import java.lang.ref.WeakReference
 import kotlin.math.abs
 
 /**
@@ -29,7 +30,16 @@ class ChairliftAppLibraryTouchController(
 
     companion object {
         @Volatile
-        var isAppLibraryOpen: Boolean = false
+        private var isOpenFlag: Boolean = false
+
+        @Volatile
+        private var panelViewRef: WeakReference<View>? = null
+
+        var isAppLibraryOpen: Boolean
+            get() = isOpenFlag && panelViewRef?.get()?.visibility == View.VISIBLE
+            set(value) {
+                isOpenFlag = value
+            }
     }
 
     private val prefs = PreferenceManager.getInstance(launcher)
@@ -49,7 +59,10 @@ class ChairliftAppLibraryTouchController(
     private val cachedStyle = mutableStateOf(ChairliftAppLibraryStyle())
 
     private fun ensurePanel(): FrameLayout {
-        panelContainer?.let { return it }
+        panelContainer?.let {
+            panelViewRef = WeakReference(it)
+            return it
+        }
 
         refreshData()
 
@@ -60,6 +73,8 @@ class ChairliftAppLibraryTouchController(
             )
             setBackgroundColor(AndroidColor.TRANSPARENT)
             visibility = View.GONE
+            isClickable = false
+            isFocusable = false
             translationX = screenWidth()
         }
 
@@ -86,7 +101,36 @@ class ChairliftAppLibraryTouchController(
         )
         launcher.dragLayer.addView(container)
         panelContainer = container
+        panelViewRef = WeakReference(container)
         return container
+    }
+
+    private fun recycleVelocityTracker() {
+        velocityTracker?.recycle()
+        velocityTracker = null
+    }
+
+    private fun resetToClosed() {
+        isOpen = false
+        isAppLibraryOpen = false
+        panelContainer?.let { panel ->
+            panel.animate().setListener(null).setUpdateListener(null).cancel()
+            panel.visibility = View.GONE
+            panel.isClickable = false
+            panel.isFocusable = false
+            panel.translationX = screenWidth()
+        }
+        launcher.workspace?.let { ws ->
+            ws.visibility = View.VISIBLE
+            ws.translationX = 0f
+        }
+        launcher.hotseat?.let { hs ->
+            hs.visibility = View.VISIBLE
+            hs.translationX = 0f
+        }
+        tracking = false
+        draggingPanel = false
+        recycleVelocityTracker()
     }
 
     private fun refreshData() {
@@ -108,15 +152,29 @@ class ChairliftAppLibraryTouchController(
         ?: launcher.resources.displayMetrics.widthPixels.toFloat()
 
     override fun onControllerInterceptTouchEvent(ev: MotionEvent): Boolean {
-        if (!prefs.chairliftAppLibraryEnabled.get()) return false
-        if (!launcher.isInState(LauncherState.NORMAL)) return false
+        if (!prefs.chairliftAppLibraryEnabled.get() || !launcher.isInState(LauncherState.NORMAL)) {
+            if (isOpen) {
+                resetToClosed()
+            } else {
+                tracking = false
+                draggingPanel = false
+                recycleVelocityTracker()
+            }
+            return false
+        }
 
-        val workspace = launcher.workspace ?: return false
+        val workspace = launcher.workspace ?: run {
+            tracking = false
+            draggingPanel = false
+            recycleVelocityTracker()
+            return false
+        }
         val onLastPage = workspace.currentPage + workspace.panelCount >= workspace.pageCount
 
         if (!isOpen && !onLastPage) {
             tracking = false
             draggingPanel = false
+            recycleVelocityTracker()
             return false
         }
 
@@ -126,7 +184,7 @@ class ChairliftAppLibraryTouchController(
                 downY = ev.y
                 tracking = true
                 draggingPanel = false
-                velocityTracker?.recycle()
+                recycleVelocityTracker()
                 velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }
             }
             MotionEvent.ACTION_MOVE -> {
@@ -142,36 +200,71 @@ class ChairliftAppLibraryTouchController(
                 if (shouldIntercept) {
                     val panel = ensurePanel()
                     refreshData()
-                    panel.animate().cancel()
-                    panel.visibility = View.VISIBLE; if (isOpen) { launcher.workspace?.visibility = View.VISIBLE; launcher.hotseat?.visibility = View.VISIBLE }
-                    startTranslationX = if (isOpen) 0f else screenWidth()
+                    panel.animate().setListener(null).setUpdateListener(null).cancel()
+                    val wasVisible = panel.visibility == View.VISIBLE
+                    panel.visibility = View.VISIBLE
+                    panel.isClickable = true
+                    panel.isFocusable = true
+                    if (isOpen) {
+                        launcher.workspace?.visibility = View.VISIBLE
+                        launcher.hotseat?.visibility = View.VISIBLE
+                    }
+                    val liveWidth = screenWidth()
+                    startTranslationX = if (wasVisible) {
+                        panel.translationX.coerceIn(0f, liveWidth)
+                    } else {
+                        liveWidth
+                    }
                     draggingPanel = true
                     return true
                 }
             }
+            MotionEvent.ACTION_POINTER_UP -> {
+                recycleVelocityTracker()
+            }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 tracking = false
                 draggingPanel = false
-                velocityTracker?.recycle()
-                velocityTracker = null
+                recycleVelocityTracker()
             }
         }
         return false
     }
 
     override fun onControllerTouchEvent(ev: MotionEvent): Boolean {
-        if (!draggingPanel) return false
-        val panel = panelContainer ?: return false
+        if (!draggingPanel) {
+            recycleVelocityTracker()
+            return false
+        }
+        val panel = panelContainer ?: run {
+            tracking = false
+            draggingPanel = false
+            recycleVelocityTracker()
+            return false
+        }
         val width = screenWidth()
 
-        velocityTracker?.addMovement(ev)
         when (ev.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
+                velocityTracker?.addMovement(ev)
                 val dx = ev.x - downX
                 panel.translationX = (startTranslationX + dx).coerceIn(0f, width)
-                launcher.workspace?.translationX = panel.translationX - width; launcher.hotseat?.translationX = launcher.workspace?.translationX ?: 0f
+                val offset = panel.translationX - width
+                launcher.workspace?.translationX = offset
+                launcher.hotseat?.translationX = offset
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_POINTER_UP -> {
+                recycleVelocityTracker()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                animatePanel(open = false)
+                tracking = false
+                draggingPanel = false
+                recycleVelocityTracker()
+            }
+            MotionEvent.ACTION_UP -> {
+                velocityTracker?.addMovement(ev)
                 velocityTracker?.computeCurrentVelocity(1000)
                 val vx = velocityTracker?.xVelocity ?: 0f
                 val shouldOpen = when {
@@ -182,8 +275,7 @@ class ChairliftAppLibraryTouchController(
                 animatePanel(open = shouldOpen)
                 tracking = false
                 draggingPanel = false
-                velocityTracker?.recycle()
-                velocityTracker = null
+                recycleVelocityTracker()
             }
         }
         return true
@@ -191,23 +283,48 @@ class ChairliftAppLibraryTouchController(
 
     private fun animatePanel(open: Boolean) {
         val panel = ensurePanel()
+        panel.animate().setListener(null).setUpdateListener(null).cancel()
         val width = screenWidth()
         val target = if (open) 0f else width
         isOpen = open
         isAppLibraryOpen = open
-        panel.visibility = View.VISIBLE; if (!open) { launcher.workspace?.visibility = View.VISIBLE; launcher.hotseat?.visibility = View.VISIBLE }
+        panel.visibility = View.VISIBLE
+        panel.isClickable = open
+        panel.isFocusable = open
+        if (!open) {
+            launcher.workspace?.visibility = View.VISIBLE
+            launcher.hotseat?.visibility = View.VISIBLE
+        }
         panel.animate()
             .translationX(target)
             .setDuration(220L)
             .setInterpolator(DecelerateInterpolator(1.6f))
             .setUpdateListener {
-                launcher.workspace?.translationX = panel.translationX - width; launcher.hotseat?.translationX = launcher.workspace?.translationX ?: 0f
+                val liveWidth = screenWidth()
+                val offset = panel.translationX - liveWidth
+                launcher.workspace?.translationX = offset
+                launcher.hotseat?.translationX = offset
             }
             .withEndAction {
                 if (!open) {
+                    isOpen = false
+                    isAppLibraryOpen = false
                     panel.visibility = View.GONE
-                    launcher.workspace?.translationX = 0f; launcher.hotseat?.translationX = 0f
-                } else { launcher.workspace?.visibility = View.INVISIBLE; launcher.hotseat?.visibility = View.INVISIBLE }
+                    panel.isClickable = false
+                    panel.isFocusable = false
+                    panel.translationX = screenWidth()
+                    launcher.workspace?.let { ws ->
+                        ws.visibility = View.VISIBLE
+                        ws.translationX = 0f
+                    }
+                    launcher.hotseat?.let { hs ->
+                        hs.visibility = View.VISIBLE
+                        hs.translationX = 0f
+                    }
+                } else {
+                    launcher.workspace?.visibility = View.INVISIBLE
+                    launcher.hotseat?.visibility = View.INVISIBLE
+                }
             }
             .start()
     }
