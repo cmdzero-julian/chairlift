@@ -312,7 +312,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun createTouchControllers(): Array<TouchController> {
         val verticalSwipeController = VerticalSwipeTouchController(this, gestureController)
-        return arrayOf<TouchController>(verticalSwipeController, ChairliftAppLibraryTouchController(this)) + super.createTouchControllers()
+        return arrayOf<TouchController>(verticalSwipeController, ChairliftAppLibraryTouchController(this), app.lawnchair.chairlift.ChairliftSpotlightTouchController(this)) + super.createTouchControllers()
     }
 
     override fun handleHomeTap() {
