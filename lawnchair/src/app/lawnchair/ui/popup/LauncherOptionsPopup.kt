@@ -150,7 +150,7 @@ object LauncherOptionsPopup {
                     true
                 }
             }
-            .filter { it.identifier != "default_page" || !launcher.workspace.isCurrentPageDefault }
+            .filter { it.identifier != "default_page" || !launcher.workspace.isCurrentPageDefault }.filter { it.identifier != "all_apps" || !app.lawnchair.preferences.PreferenceManager.getInstance(launcher).chairliftAppLibraryEnabled.get() }
             .mapNotNull { optionsList[it.identifier] }
             .forEach { options.add(it) }
 
