@@ -231,7 +231,7 @@ public class Hotseat extends FrameLayout implements Insettable {
         background.setColor(finalColor);
         background.setCornerRadius(cornerRadius);
         InsetDrawable bg = new InsetDrawable(background,
-                insetHorizontalLeft, insetVerticalTop, insetHorizontalRight, insetVerticalBottom);
+                insetHorizontalLeft, Math.min(insetVerticalTop, insetVerticalBottom), insetHorizontalRight, Math.min(insetVerticalTop, insetVerticalBottom));
         target.setBackground(bg);
 
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
