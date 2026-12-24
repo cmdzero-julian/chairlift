@@ -256,6 +256,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onNewIntent(intent: Intent?) {
+        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide()
         if (intent != null && intent.action == LawnchairShortcutActivity.START_ACTION) {
             val handlerString = intent.getStringExtra(LawnchairShortcutActivity.EXTRA_HANDLER)
             val config = handlerString?.let { GestureHandlerConfig.fromString(it) }
@@ -496,8 +497,27 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onStateSetEnd(state: LauncherState) {
+        if (state == LauncherState.ALL_APPS && prefs.chairliftAppLibraryEnabled.get()) {
+            stateManager.goToState(LauncherState.NORMAL, false)
+            return
+        }
         super.onStateSetEnd(state)
         refreshPredictionContainersFromModel()
+    }
+
+    override fun onPause() {
+        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide()
+        super.onStop()
+    }
+
+    override fun onUserLeaveHint() {
+        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide()
+        super.onUserLeaveHint()
     }
 
     override fun onDestroy() {
