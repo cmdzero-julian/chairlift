@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Color as AndroidColor
+import android.graphics.RectF
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -48,6 +49,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -82,6 +85,8 @@ object ChairliftSpotlightOverlay {
 
     @Volatile
     private var openFlag: Boolean = false
+    @Volatile private var resultsRect: RectF? = null
+    fun isInsideResults(x: Float, y: Float): Boolean = isOpen && resultsRect?.contains(x, y) == true
 
     val isOpen: Boolean
         get() = openFlag && overlayView?.get()?.visibility == View.VISIBLE
@@ -104,9 +109,9 @@ object ChairliftSpotlightOverlay {
         if (!isOpen) {
             openVersion.intValue += 1
         }
-        container.isClickable = true
-        container.isFocusable = true
-        container.isFocusableInTouchMode = true
+        container.isClickable = false
+        container.isFocusable = false
+        container.isFocusableInTouchMode = false
         container.visibility = View.VISIBLE
     }
 
@@ -145,6 +150,7 @@ object ChairliftSpotlightOverlay {
                 .start()
         } else {
             openFlag = false
+            resultsRect = null
             hideKeyboard(container)
             container.clearFocus()
             container.isClickable = false
@@ -164,6 +170,7 @@ object ChairliftSpotlightOverlay {
                         container.isFocusableInTouchMode = false
                         container.visibility = View.GONE
                         container.translationY = 0f
+                        resultsRect = null
                     }
                 }
                 .start()
@@ -172,6 +179,7 @@ object ChairliftSpotlightOverlay {
 
     fun hide() {
         openFlag = false
+        resultsRect = null
         val container = overlayView?.get() ?: return
         container.animate().setListener(null).cancel()
         hideKeyboard(container)
@@ -382,12 +390,17 @@ private fun ChairliftSpotlightContent(
             }
 
             if (rows.isNotEmpty()) {
+            DisposableEffect(Unit) { onDispose { resultsRect = null } }
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     shape = shape,
                     color = bubbleFill,
                     modifier = Modifier
                         .fillMaxWidth()
+                    .onGloballyPositioned { coords ->
+                        val r = coords.boundsInRoot()
+                        resultsRect = RectF(r.left, r.top, r.right, r.bottom)
+                    }
                         .border(width = 1.dp, color = bubbleBorder, shape = shape),
                 ) {
                     Column(
