@@ -30,7 +30,7 @@ object AppSearchProvider {
             normalSearch(allApps.data, queryNormalized, maxAppResults, hiddenApps, hiddenAppsInSearch)
         }
 
-        return appResults.map { SearchResult.App(data = it) }
+        return appResults.distinctBy { Pair(it.targetComponent?.packageName, it.title?.toString()?.lowercase(Locale.getDefault())) }.map { SearchResult.App(data = it) }
     }
 
     private fun normalSearch(apps: List<AppInfo>, query: String, maxResultsCount: Int, hiddenApps: Set<String>, hiddenAppsInSearch: String): List<AppInfo> {
