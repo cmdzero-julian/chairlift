@@ -11,11 +11,7 @@ import com.android.launcher3.shortcuts.ShortcutRequest
 
 object ShortcutSearchProvider {
     fun search(context: Context, appResults: List<SearchResult.App>): List<SearchResult.Shortcut> {
-        if (appResults.size == 1 && context.isDefaultLauncher()) {
-            val singleApp = appResults.first().data
-            val shortcuts = getShortcuts(singleApp, context)
-            return shortcuts.map { SearchResult.Shortcut(data = it) }
-        }
+    
         return emptyList()
     }
 
