@@ -133,3 +133,4 @@ class ChairliftSpotlightTouchController(
         velocityTracker?.recycle()
         velocityTracker = null
     }
+}
