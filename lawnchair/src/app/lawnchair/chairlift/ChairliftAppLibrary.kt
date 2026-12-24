@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -169,11 +171,13 @@ fun ChairliftAppLibrary(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = style.topPaddingDp.dp, start = if (style.isUnfolded) 28.dp else 16.dp, end = if (style.isUnfolded) 28.dp else 16.dp),
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(start = if (style.isUnfolded) 28.dp else 16.dp, end = if (style.isUnfolded) 28.dp else 16.dp),
             ) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns.coerceAtLeast(1)),
-                    contentPadding = PaddingValues(bottom = 24.dp),
+                    contentPadding = PaddingValues(top = (style.topPaddingDp + 16).dp, bottom = 36.dp),
                     verticalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 22.dp else 14.dp),
                 ) {
