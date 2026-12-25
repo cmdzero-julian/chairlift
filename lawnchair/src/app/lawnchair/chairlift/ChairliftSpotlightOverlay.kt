@@ -576,6 +576,14 @@ private fun ChairliftSpotlightContent(
                             val shortcut = target.shortcutInfo
                             val pkg = target.packageName.orEmpty()
                             val user = target.userHandle
+                            val pkgName = row.target.packageName
+val matchedApp = remember(pkgName) {
+    if (pkgName.isNullOrBlank()) null
+    else ChairliftSpotlightOverlay.activeLauncher?.get()?.appsView?.appsStore?.apps
+        ?.firstOrNull { it.targetComponent?.packageName == pkgName }
+}
+var showMenu by remember(pkgName) { mutableStateOf(false) }
+Box(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
@@ -607,18 +615,9 @@ private fun ChairliftSpotlightContent(
                                             }
                                         },
                                         onLongClick = {
-                                            if (pkg.isNotBlank()) {
-                                                runCatching {
-                                                    ItemInstallQueue.INSTANCE.get(context)
-                                                        .queueItem(pkg, user)
-                                                }.onSuccess {
-                                                    Toast.makeText(
-                                                        context,
-                                                        "Added to Home Screen",
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                                }
-                                            }
+                                           if (matchedApp != null) {
+    showMenu = true
+                                           }
                                         },
                                     )
                                     .padding(horizontal = 16.dp, vertical = 11.dp),
@@ -659,6 +658,14 @@ private fun ChairliftSpotlightContent(
                                     }
                                 }
                             }
+                            if (matchedApp != null) {
+    AppLongPressMenu(
+        expanded = showMenu,
+        app = matchedApp,
+        onDismiss = { showMenu = false },
+    )
+}
+}
                         }
                     }
                 }
