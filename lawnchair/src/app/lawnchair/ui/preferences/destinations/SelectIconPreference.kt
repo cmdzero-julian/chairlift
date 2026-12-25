@@ -9,7 +9,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lawnchair.data.iconoverride.IconOverrideRepository
@@ -66,6 +68,7 @@ fun SelectIconPreference(componentKey: ComponentKey) {
 
     val overrideItem by repo.observeTarget(componentKey).collectAsStateWithLifecycle(initialValue = null)
     val hasOverride = overrideItem != null
+    val fallbackIconSizePx = with(LocalDensity.current) { 48.dp.roundToPx() }
 
     PreferenceLayoutLazyColumn(label = label) {
         if (hasOverride) {
@@ -97,7 +100,11 @@ fun SelectIconPreference(componentKey: ComponentKey) {
         ) { _, iconPack ->
             AppItem(
                 label = iconPack.name,
-                icon = remember(iconPack) { iconPack.icon.toBitmap() },
+                icon = remember(iconPack, fallbackIconSizePx) {
+                    val w = iconPack.icon.intrinsicWidth.takeIf { it > 0 } ?: fallbackIconSizePx
+                    val h = iconPack.icon.intrinsicHeight.takeIf { it > 0 } ?: fallbackIconSizePx
+                    iconPack.icon.toBitmap(width = w, height = h)
+                },
                 onClick = {
                     mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
                     if (iconPack.packageName.isEmpty()) {
