@@ -285,6 +285,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
 
     public void drawBackground(Canvas canvas) {
         mPaint.setStyle(Paint.Style.FILL);
+        if (mContext != null) { mBgColor = LawnchairUtilsKt.resolveFolderPreviewColor(mContext); }
         mPaint.setColor(getBgColor());
 
         getShape().drawShape(canvas, getOffsetX(), getOffsetY(), getScaledRadius(), mPaint);
