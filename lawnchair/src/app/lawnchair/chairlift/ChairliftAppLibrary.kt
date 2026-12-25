@@ -2,6 +2,12 @@ package app.lawnchair.chairlift
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherActivityInfo
+import app.lawnchair.LawnchairLauncher
+import app.lawnchair.override.CustomizeAppDialog
+import app.lawnchair.views.ComposeBottomSheet
+import com.android.launcher3.AbstractFloatingView
+import com.android.launcher3.Utilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -474,6 +480,30 @@ internal fun AppLongPressMenu(
                     Toast.LENGTH_SHORT,
                 ).show()
                 onDismiss()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("Customize") },
+            onClick = {
+                onDismiss()
+                val launcher = runCatching { Launcher.getLauncher(context) as? LawnchairLauncher }.getOrNull()
+                if (launcher != null) {
+                    val outObj = Array<Any?>(1) { null }
+                    val icon = Utilities.loadFullDrawableWithoutTheme(launcher, app, 0, 0, outObj)
+                    val defaultTitle = (outObj[0] as? LauncherActivityInfo)?.label?.toString()
+                        ?: app.title?.toString().orEmpty()
+                    AbstractFloatingView.closeAllOpenViews(launcher)
+                    ComposeBottomSheet.show(
+                        context = launcher,
+                        contentPaddings = PaddingValues(bottom = 64.dp),
+                    ) {
+                        CustomizeAppDialog(
+                            icon = icon,
+                            defaultTitle = defaultTitle,
+                            componentKey = app.toComponentKey(),
+                        ) { close(true) }
+                    }
+                }
             },
         )
         DropdownMenuItem(
