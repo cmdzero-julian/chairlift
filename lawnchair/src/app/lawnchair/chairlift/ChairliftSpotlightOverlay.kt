@@ -277,10 +277,10 @@ object ChairliftSpotlightOverlay {
                 if (existing.parent == null) {
                     launcher.dragLayer.addView(
                         existing,
-                        FrameLayout.LayoutParams(
+                        com.android.launcher3.views.BaseDragLayer.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT,
-                        ),
+                        ).apply { ignoreInsets = true },
                     )
                 }
                 if (existing.parent === launcher.dragLayer) {
@@ -296,10 +296,10 @@ object ChairliftSpotlightOverlay {
         openFlag = false
 
         val container = FrameLayout(launcher).apply {
-            layoutParams = FrameLayout.LayoutParams(
+            layoutParams = com.android.launcher3.views.BaseDragLayer.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
-            )
+            ).apply { ignoreInsets = true }
             setBackgroundColor(AndroidColor.TRANSPARENT)
             isClickable = false
             isFocusable = false
