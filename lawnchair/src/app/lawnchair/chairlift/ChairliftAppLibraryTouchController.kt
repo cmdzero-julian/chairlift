@@ -99,22 +99,22 @@ class ChairliftAppLibraryTouchController(
             panelViewRef = WeakReference(panel)
             panel.translationY = 0f
             val lp = panel.layoutParams
-            if (lp !is FrameLayout.LayoutParams ||
+            if (lp !is com.android.launcher3.views.BaseDragLayer.LayoutParams ||
                 lp.width != ViewGroup.LayoutParams.MATCH_PARENT ||
                 lp.height != ViewGroup.LayoutParams.MATCH_PARENT
             ) {
-                panel.layoutParams = FrameLayout.LayoutParams(
+                panel.layoutParams = com.android.launcher3.views.BaseDragLayer.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                )
+                ).apply { ignoreInsets = true }
             }
             if (panel.parent == null) {
                 launcher.dragLayer.addView(
                     panel,
-                    FrameLayout.LayoutParams(
+                    com.android.launcher3.views.BaseDragLayer.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
-                    ),
+                    ).apply { ignoreInsets = true },
                 )
             }
             return panel
@@ -123,10 +123,10 @@ class ChairliftAppLibraryTouchController(
         refreshData()
 
         val container = FrameLayout(launcher).apply {
-            layoutParams = FrameLayout.LayoutParams(
+            layoutParams = com.android.launcher3.views.BaseDragLayer.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
-            )
+            ).apply { ignoreInsets = true }
             setBackgroundColor(AndroidColor.TRANSPARENT)
             visibility = View.GONE
             isClickable = false
@@ -158,10 +158,10 @@ class ChairliftAppLibraryTouchController(
         )
         launcher.dragLayer.addView(
             container,
-            FrameLayout.LayoutParams(
+            com.android.launcher3.views.BaseDragLayer.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
-            ),
+            ).apply { ignoreInsets = true },
         )
         panelContainer = container
         panelViewRef = WeakReference(container)
@@ -368,7 +368,7 @@ class ChairliftAppLibraryTouchController(
         }
         val gen = animGen
         if (open && panel.parent == null) {
-            launcher.dragLayer.addView(panel)
+            launcher.dragLayer.addView(panel, com.android.launcher3.views.BaseDragLayer.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { ignoreInsets = true })
         }
         val spring = SpringAnimation(FloatValueHolder(panel.translationX)).apply {
             spring = SpringForce(target).apply {
