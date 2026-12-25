@@ -120,15 +120,23 @@ fun ChairliftAppLibrary(
     val launcher = remember(context) { runCatching { Launcher.getLauncher(context) }.getOrNull() }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val homeTopPadding = remember(launcher, density, statusBarTop) {
+        val dragLayer = launcher?.dragLayer
         val ws = launcher?.workspace
         val dp = launcher?.deviceProfile
         val cl = ws?.getChildAt(ws.currentPage) as? CellLayout
-        val topPx = if (ws != null && dp != null) {
-            ws.top + ws.paddingTop + (cl?.paddingTop ?: dp.cellLayoutPaddingPx.top)
+        val topPx = if (dragLayer != null && cl != null) {
+            val dragLoc = IntArray(2)
+            val clLoc = IntArray(2)
+            dragLayer.getLocationInWindow(dragLoc)
+            cl.getLocationInWindow(clLoc)
+            (clLoc[1] - dragLoc[1]) + cl.paddingTop
+        } else if (ws != null && dp != null) {
+            dp.insets.top + ws.paddingTop + dp.cellLayoutPaddingPx.top
         } else {
             0
         }
-        if (topPx > 0) with(density) { topPx.toDp() } else statusBarTop + 12.dp
+        val measured = if (topPx > 0) with(density) { topPx.toDp() } else statusBarTop + 12.dp
+        maxOf(measured, statusBarTop + 12.dp)
     }
 
     val dp = InvariantDeviceProfile.INSTANCE.get(context).getDeviceProfile(context)
@@ -413,7 +421,7 @@ private fun CategoryAppTile(
     }
 }
 
-private fun addAppToHomeScreen(context: android.content.Context, app: AppInfo): Boolean {
+internal fun addAppToHomeScreen(context: android.content.Context, app: AppInfo): Boolean {
     val launcher = runCatching { Launcher.getLauncher(context) }.getOrNull() ?: return false
     val workspace = launcher.workspace ?: return false
     val cellXY = IntArray(2)
@@ -439,7 +447,7 @@ private fun addAppToHomeScreen(context: android.content.Context, app: AppInfo): 
 }
 
 @Composable
-private fun AppLongPressMenu(
+internal fun AppLongPressMenu(
     expanded: Boolean,
     app: AppInfo,
     onDismiss: () -> Unit,
