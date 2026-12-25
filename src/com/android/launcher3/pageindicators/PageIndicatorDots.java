@@ -500,7 +500,7 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
 
         // Save the current alpha value, so we can reset to it again after drawing the dots
         int alpha = mPaginationPaint.getAlpha();
-
+        if (alpha > 0) { float density = getResources().getDisplayMetrics().density; float pillPadX = 10f * density; float pillPadY = 5f * density; float totalDotsW = mCircleGap * (mNumPages - 1) + mDotRadius * 2f; float left = (getWidth() - totalDotsW) / 2f - pillPadX; float right = (getWidth() + totalDotsW) / 2f + pillPadX; float top = y - mDotRadius - pillPadY; float bottom = y + mDotRadius + pillPadY; float pillRadius = (bottom - top) / 2f; int prevColor = mPaginationPaint.getColor(); int pillAlpha = Math.round((alpha / 255f) * 72f); mPaginationPaint.setColor(android.graphics.Color.argb(pillAlpha, 0, 0, 0)); canvas.drawRoundRect(left, top, right, bottom, pillRadius, pillRadius, mPaginationPaint); mPaginationPaint.setColor(prevColor); mPaginationPaint.setAlpha(alpha); }
         if (mEntryAnimationRadiusFactors != null) {
             if (enableLauncherVisualRefresh()) {
                 x -= mDotRadius;
