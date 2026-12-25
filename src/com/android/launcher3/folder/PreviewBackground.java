@@ -375,7 +375,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
         mStrokeAlphaAnimator.start();
     }
 
-    public void drawBackgroundStroke(Canvas canvas) {
+    public void drawBackgroundStroke(Canvas canvas) { return;
         if (!DRAW_STROKE) {
             return;
         }
