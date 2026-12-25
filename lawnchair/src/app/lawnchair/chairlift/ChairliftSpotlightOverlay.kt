@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -396,17 +399,26 @@ private fun ChairliftSpotlightContent(
     val shape = RoundedCornerShape(cornerRadiusDp.dp)
     val searchBarShape = RoundedCornerShape(33.dp)
     val density = LocalDensity.current
-    val liveTopPadding = remember(density, openKey) {
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val liveTopPadding = remember(density, openKey, statusBarTop) {
         val l = ChairliftSpotlightOverlay.activeLauncher?.get()
+        val dragLayer = l?.dragLayer
         val ws = l?.workspace
         val dp = l?.deviceProfile
         val cl = ws?.getChildAt(ws.currentPage) as? com.android.launcher3.CellLayout
-        val topPx = if (ws != null && dp != null) {
-            ws.top + ws.paddingTop + (cl?.paddingTop ?: dp.cellLayoutPaddingPx.top)
+        val topPx = if (dragLayer != null && cl != null) {
+            val dragLoc = IntArray(2)
+            val clLoc = IntArray(2)
+            dragLayer.getLocationInWindow(dragLoc)
+            cl.getLocationInWindow(clLoc)
+            (clLoc[1] - dragLoc[1]) + cl.paddingTop
+        } else if (ws != null && dp != null) {
+            dp.insets.top + ws.paddingTop + dp.cellLayoutPaddingPx.top
         } else {
             0
         }
-        if (topPx > 0) with(density) { topPx.toDp() } else (topPaddingDp + 28).dp
+        val measured = if (topPx > 0) with(density) { topPx.toDp() } else statusBarTop + 12.dp
+        maxOf(measured, statusBarTop + 12.dp)
     }
     val isDark = isSystemInDarkTheme()
     val bubbleFill = if (isDark) Color.Black else Color.White
