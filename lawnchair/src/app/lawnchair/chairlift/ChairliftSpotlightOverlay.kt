@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -87,7 +88,7 @@ import java.util.ArrayList
 object ChairliftSpotlightOverlay {
 
     private var overlayView: WeakReference<FrameLayout>? = null
-    private var activeLauncher: WeakReference<LawnchairLauncher>? = null
+    internal var activeLauncher: WeakReference<LawnchairLauncher>? = null
     private val openVersion = mutableIntStateOf(0)
     private val focusVersion = mutableIntStateOf(0)
     private val cornerRadiusState = mutableIntStateOf(24)
@@ -111,6 +112,7 @@ object ChairliftSpotlightOverlay {
         container.scaleX = scale
         container.scaleY = scale
         container.alpha = progress
+        container.setBackgroundColor(android.graphics.Color.argb((progress * 66f).toInt().coerceIn(0, 66), 0, 0, 0))
     }
 
     @Volatile
@@ -220,6 +222,7 @@ object ChairliftSpotlightOverlay {
                         container.scaleX = 1f
                         container.scaleY = 1f
                         container.alpha = 1f
+        container.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         resultsRect = null
                         activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
                     }
@@ -245,6 +248,7 @@ object ChairliftSpotlightOverlay {
         container.scaleX = 1f
         container.scaleY = 1f
         container.alpha = 1f
+        container.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         (container.parent as? ViewGroup)?.removeView(container); activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
     }
 
@@ -390,6 +394,20 @@ private fun ChairliftSpotlightContent(
     }
     val focusRequester = remember { FocusRequester() }
     val shape = RoundedCornerShape(cornerRadiusDp.dp)
+    val searchBarShape = RoundedCornerShape(33.dp)
+    val density = LocalDensity.current
+    val liveTopPadding = remember(density, openKey) {
+        val l = ChairliftSpotlightOverlay.activeLauncher?.get()
+        val ws = l?.workspace
+        val dp = l?.deviceProfile
+        val cl = ws?.getChildAt(ws.currentPage) as? com.android.launcher3.CellLayout
+        val topPx = if (ws != null && dp != null) {
+            ws.top + ws.paddingTop + (cl?.paddingTop ?: dp.cellLayoutPaddingPx.top)
+        } else {
+            0
+        }
+        if (topPx > 0) with(density) { topPx.toDp() } else (topPaddingDp + 28).dp
+    }
     val isDark = isSystemInDarkTheme()
     val bubbleFill = if (isDark) Color.Black else Color.White
     val bubbleBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
@@ -468,30 +486,30 @@ private fun ChairliftSpotlightContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = (topPaddingDp + 24).dp, start = 16.dp, end = 16.dp)
+                .padding(top = liveTopPadding, start = 16.dp, end = 16.dp)
                 .clickable(enabled = false) {},
         ) {
             Box(
                 contentAlignment = Alignment.CenterStart,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 58.dp)
-                    .clip(shape)
+                    .heightIn(min = 66.dp)
+                    .clip(searchBarShape)
                     .background(bubbleFill)
-                    .border(width = 1.dp, color = bubbleBorder, shape = shape)
+                    .border(width = 1.dp, color = bubbleBorder, shape = searchBarShape)
                     .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
                 if (query.isEmpty()) {
                     Text(
                         text = "Search",
-                        style = TextStyle(color = mutedTextColor, fontSize = 17.sp),
+                        style = TextStyle(color = mutedTextColor, fontSize = 18.sp),
                     )
                 }
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = primaryTextColor, fontSize = 17.sp),
+                    textStyle = TextStyle(color = primaryTextColor, fontSize = 18.sp),
                     cursorBrush = SolidColor(primaryTextColor),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -511,7 +529,7 @@ private fun ChairliftSpotlightContent(
                         val r = coords.boundsInRoot()
                         ChairliftSpotlightOverlay.resultsRect = RectF(r.left, r.top, r.right, r.bottom)
                     }
-                        .border(width = 1.dp, color = bubbleBorder, shape = shape),
+                        .border(width = 1.dp, color = bubbleBorder, shape = searchBarShape),
                 ) {
                     Column(
                         modifier = Modifier
