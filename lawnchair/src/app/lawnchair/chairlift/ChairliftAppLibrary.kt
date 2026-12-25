@@ -3,6 +3,7 @@ package app.lawnchair.chairlift
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -85,24 +86,26 @@ fun ChairliftAppLibrary(
     val context = LocalContext.current
     val prefs = preferenceManager()
     val prefs2 = preferenceManager2()
-    var expandedCategory by remember { mutableStateOf<Pair<String, List<AppInfo>>?>(null) }
+    var expandedCategoryName by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) {
         onDispose {
-            expandedCategory = null
+            expandedCategoryName = null
         }
     }
 
     val categories = remember(apps, context) {
-        categorizeAppsWithSystemAndGoogle(apps, context)
-            .entries
-            .sortedByDescending { it.value.size }
+        categorizeChairliftApps(apps, context)
+    }
+
+    val expandedCategory = remember(expandedCategoryName, categories) {
+        expandedCategoryName?.let { name -> categories.firstOrNull { it.key == name }?.let { it.key to it.value } }
     }
 
     LaunchedEffect(categories) {
-        val current = expandedCategory ?: return@LaunchedEffect
-        if (categories.none { it.key == current.first }) {
-            expandedCategory = null
+        val current = expandedCategoryName ?: return@LaunchedEffect
+        if (categories.none { it.key == current }) {
+            expandedCategoryName = null
         }
     }
 
@@ -117,13 +120,15 @@ fun ChairliftAppLibrary(
     val launcher = remember(context) { runCatching { Launcher.getLauncher(context) }.getOrNull() }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val homeTopPadding = remember(launcher, density, statusBarTop) {
+        val ws = launcher?.workspace
         val dp = launcher?.deviceProfile
-        if (dp != null) {
-            val topPx = dp.workspacePadding.top + dp.cellLayoutPaddingPx.top + dp.insets.top
-            with(density) { topPx.toDp() }
+        val cl = ws?.getChildAt(ws.currentPage) as? CellLayout
+        val topPx = if (ws != null && dp != null) {
+            ws.top + ws.paddingTop + (cl?.paddingTop ?: dp.cellLayoutPaddingPx.top)
         } else {
-            statusBarTop + 12.dp
+            0
         }
+        if (topPx > 0) with(density) { topPx.toDp() } else statusBarTop + 12.dp
     }
 
     val dp = InvariantDeviceProfile.INSTANCE.get(context).getDeviceProfile(context)
@@ -137,7 +142,7 @@ fun ChairliftAppLibrary(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Transparent)
-                    .clickable { expandedCategory = null }
+                    .clickable { expandedCategoryName = null }
                     .padding(24.dp),
             ) {
                 Column(
@@ -167,7 +172,7 @@ fun ChairliftAppLibrary(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.combinedClickable(
                                     onClick = {
-                                        expandedCategory = null
+                                        expandedCategoryName = null
                                         onLaunchApp(app)
                                     },
                                     onLongClick = {
@@ -219,7 +224,7 @@ fun ChairliftAppLibrary(
                                     .aspectRatio(1f)
                                     .clip(cardShape)
                                     .background(cardColor)
-                                    .clickable { expandedCategory = categoryName to categoryApps }
+                                    .clickable { expandedCategoryName = categoryName }
                                     .padding(12.dp),
                             ) {
                                 Column(
@@ -260,7 +265,7 @@ fun ChairliftAppLibrary(
                                                 .fillMaxSize()
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .background(Color.White.copy(alpha = 0.08f))
-                                                .clickable { expandedCategory = categoryName to categoryApps },
+                                                .clickable { expandedCategoryName = categoryName },
                                         ) {
                                             Text(
                                                 text = if (categoryApps.size > 3) "+${categoryApps.size - 3}" else "",
@@ -287,6 +292,92 @@ fun ChairliftAppLibrary(
             }
         }
     }
+}
+
+private fun categorizeChairliftApps(
+    apps: List<AppInfo>,
+    context: android.content.Context,
+): List<Map.Entry<String, List<AppInfo>>> {
+    val baseline = categorizeAppsWithSystemAndGoogle(apps, context)
+    val result = linkedMapOf<String, MutableList<AppInfo>>()
+    val reclassifyBuckets = setOf("Other", "Google Apps", "System Apps")
+
+    val financeKeywords = listOf(
+        "bank", "commbank", "anz", "nab", "westpac", "upbank", "ing", "paypal",
+        "wallet", "pay", "finance", "super", "ato", "mygov", "hcf", "medibank", "bupa",
+    )
+    val shoppingKeywords = listOf(
+        "shop", "amazon", "ebay", "alibaba", "aliexpress", "kmart", "target",
+        "bunnings", "jb", "coles", "woolworths", "carsales", "gumtree", "marketplace",
+    )
+    val foodKeywords = listOf(
+        "uber", "eats", "doordash", "menulog", "deliveroo", "mcdonald", "kfc",
+        "domino", "starbucks", "food", "coffee",
+    )
+    val commKeywords = listOf(
+        "phone", "dialer", "messaging", "messages", "sms", "mail", "gmail", "outlook",
+        "whatsapp", "telegram", "discord", "messenger", "slack", "teams", "contacts",
+    )
+    val photoKeywords = listOf(
+        "camera", "gallery", "photos", "lens", "snapseed", "lightroom",
+    )
+    val utilityKeywords = listOf(
+        "settings", "clock", "calc", "calendar", "files", "myfiles", "notes", "keep",
+        "browser", "chrome", "firefox", "brave", "goodlock", "navstar", "play",
+        "vending", "galaxy", "samsung", "find", "home",
+    )
+
+    for ((baselineCategory, bucketApps) in baseline) {
+        for (app in bucketApps) {
+            val targetCategory = if (baselineCategory in reclassifyBuckets) {
+                val pkg = app.targetComponent?.packageName.orEmpty()
+                val title = app.title?.toString().orEmpty()
+                val haystack = "${pkg.lowercase()} ${title.lowercase()}"
+
+                val nativeCategory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && pkg.isNotEmpty()) {
+                    when (runCatching { context.packageManager.getApplicationInfo(pkg, 0).category }.getOrDefault(ApplicationInfo.CATEGORY_UNDEFINED)) {
+                        ApplicationInfo.CATEGORY_GAME -> "Games"
+                        ApplicationInfo.CATEGORY_SOCIAL -> "Social"
+                        ApplicationInfo.CATEGORY_VIDEO -> "Entertainment"
+                        ApplicationInfo.CATEGORY_AUDIO -> "Music & Audio"
+                        ApplicationInfo.CATEGORY_IMAGE -> "Photo & Video"
+                        ApplicationInfo.CATEGORY_PRODUCTIVITY -> "Productivity"
+                        ApplicationInfo.CATEGORY_MAPS -> "Travel & Maps"
+                        ApplicationInfo.CATEGORY_NEWS -> "News & Reading"
+                        else -> null
+                    }
+                } else {
+                    null
+                }
+
+                nativeCategory ?: when {
+                    financeKeywords.any { haystack.contains(it) } -> "Finance & Health"
+                    shoppingKeywords.any { haystack.contains(it) } -> "Shopping"
+                    foodKeywords.any { haystack.contains(it) } -> "Food & Drink"
+                    commKeywords.any { haystack.contains(it) } -> "Communication"
+                    photoKeywords.any { haystack.contains(it) } -> "Photo & Video"
+                    utilityKeywords.any { haystack.contains(it) } -> "Utilities"
+                    else -> "Other"
+                }
+            } else {
+                baselineCategory
+            }
+            result.getOrPut(targetCategory) { mutableListOf() }.add(app)
+        }
+    }
+
+    return result.entries
+        .map { (name, list) ->
+            java.util.AbstractMap.SimpleEntry(
+                name,
+                list.sortedBy { it.title?.toString()?.lowercase() ?: "" },
+            )
+        }
+        .sortedWith(
+            compareBy<Map.Entry<String, List<AppInfo>>> { it.key == "Other" }
+                .thenByDescending { it.value.size }
+                .thenBy { it.key },
+        )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
