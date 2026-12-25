@@ -4,11 +4,11 @@ import com.android.launcher3.Flags;
 
 public class ClippedFolderIconLayoutRule {
 
-    public static final int MAX_NUM_ITEMS_IN_PREVIEW = 4;
+    public static final int MAX_NUM_ITEMS_IN_PREVIEW = 9;
     private static final int MIN_NUM_ITEMS_IN_PREVIEW = 2;
 
-    public static final float MIN_SCALE = 0.44f;
-    public static final float MAX_SCALE = 0.51f;
+    public static final float MIN_SCALE = 0.23f;
+    public static final float MAX_SCALE = 0.23f;
 
     private static final float MAX_RADIUS_DILATION = 0.25f;
     // The max amount of overlap the preview items can go outside of the background bounds.
@@ -133,60 +133,25 @@ public class ClippedFolderIconLayoutRule {
      * 2 3  // 3 is row 1, col 1`
      */
     private void getGridPosition(int row, int col, float[] result) {
-        // We use position 0 and 3 to calculate the x and y distances between items.
-        getPosition(0, 4, result);
-        float left = result[0];
-        float top = result[1];
-
-        getPosition(3, 4, result);
-        float dx = result[0] - left;
-        float dy = result[1] - top;
-
-        result[0] = left + (col * dx);
-        result[1] = top + (row * dy);
+       float iconSize = mIconSize * scaleForItem(MAX_NUM_ITEMS_IN_PREVIEW, 0);
+       float padding = mAvailableSpace * 0.11f;
+       float cellStep = (mAvailableSpace - 2f * padding - 3f * iconSize) / 2f + iconSize;
+       int visualCol = mIsRtl ? (2 - col) : col;
+       result[0] = padding + visualCol * cellStep;
+       result[1] = padding + row * cellStep ;
     }
 
     private void getPosition(int index, int curNumItems, float[] result) {
         if (mCenterSingleItem && curNumItems == 1) {
-            result[0] = result[1] = mAvailableSpace / 2 - (mIconSize * scaleForItem(1, 0)) / 2;
-            return;
+       float scaledSize = mIconSize * scaleForItem(1, 0);
+           result[0] = result[1] = (mAvailableSpace - scaledSize) / 2f;
+           return;
         }
-        // The case of two items is homomorphic to the case of one.
-        curNumItems = Math.max(curNumItems, 2);
-
-        // We model the preview as a circle of items starting in the appropriate piece of the
-        // upper left quadrant (to achieve horizontal and vertical symmetry).
-        double theta0 = mIsRtl ? 0 : Math.PI;
-
-        // In RTL we go counterclockwise
-        int direction = mIsRtl ? 1 : -1;
-
-        double thetaShift = 0;
-        if (curNumItems == 3) {
-            thetaShift = Math.PI / 2;
-        } else if (curNumItems == 4) {
-            thetaShift = Math.PI / 4;
-        }
-        theta0 += direction * thetaShift;
-
-        // We want the items to appear in reading order. For the case of 1, 2 and 3 items, this
-        // is natural for the circular model. With 4 items, however, we need to swap the 3rd and
-        // 4th indices to achieve reading order.
-        if (curNumItems == 4 && index == 3) {
-            index = 2;
-        } else if (curNumItems == 4 && index == 2) {
-            index = 3;
-        }
-
-        float radius = getRadius(curNumItems);
-        double theta = theta0 + index * (2 * Math.PI / curNumItems) * direction;
-        float halfIconSize = (mIconSize * scaleForItem(curNumItems, 0)) / 2;
-
-        // Map the location along the circle, and offset the coordinates to represent the center
-        // of the icon, and to be based from the top / left of the preview area. The y component
-        // is inverted to match the coordinate system.
-        result[0] = mAvailableSpace / 2 + (float) (radius * Math.cos(theta) / 2) - halfIconSize;
-        result[1] = mAvailableSpace / 2 + (float) (-radius * Math.sin(theta) / 2) - halfIconSize;
+        int clamped = Math.max(0, Math.min(index, MAX_NUM_ITEMS_IN_PREVIEW - 1));
+        int row = clamped / 3;
+        int col = clamped % 3;
+        getGridPosition(row, col, result);
+       
     }
 
     private float getRadius(int numItems) {
@@ -209,15 +174,7 @@ public class ClippedFolderIconLayoutRule {
      * @return scale for icons in Folder
      */
     public float scaleForItem(int numItems, int page) {
-        float scale;
-        if (page > 0) {
-            scale = MIN_SCALE;
-        } else if (numItems <= 3) {
-            scale = MAX_SCALE;
-        } else {
-            scale = MIN_SCALE;
-        }
-        return scale * mBaselineIconScale;
+       return MIN_SCALE * mBaselineIconScale;
     }
 
     private float radiusDilationForItems(int numItems) {
