@@ -71,7 +71,7 @@ data class ChairliftAppLibraryStyle(
     val opacityPercent: Int = 55,
     val topPaddingDp: Int = 24,
     val columnsFolded: Int = 2,
-    val columnsUnfolded: Int = 3,
+    val columnsUnfolded: Int = 4,
     val isUnfolded: Boolean = false,
 )
 
