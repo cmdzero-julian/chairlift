@@ -105,6 +105,12 @@ class VerticalSwipeTouchController(
     }
 
     private fun canInterceptTouch(ev: MotionEvent): Boolean {
+        if (app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen ||
+            app.lawnchair.chairlift.ChairliftSpotlightOverlay.isOpen
+        ) {
+            return false
+        }
+
         if ((ev.edgeFlags and Utilities.EDGE_NAV_BAR) != 0) {
             return false
         }
