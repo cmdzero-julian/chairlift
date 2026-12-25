@@ -58,6 +58,7 @@ class ChairliftAppLibraryTouchController(
             }
         }
         activeController = WeakReference(this)
+        runCatching { launcher.appsView?.appsStore?.addUpdateListener(appsUpdateListener) }
     }
     private val prefs = PreferenceManager.getInstance(launcher)
     private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop
@@ -80,6 +81,7 @@ class ChairliftAppLibraryTouchController(
     }
 
     private var panelContainer: FrameLayout? = null
+    private val appsUpdateListener = com.android.launcher3.allapps.AllAppsStore.OnUpdateListener { refreshData() }
     private val cachedApps = mutableStateOf<List<AppInfo>>(emptyList())
     private val cachedStyle = mutableStateOf(ChairliftAppLibraryStyle())
 
@@ -169,6 +171,11 @@ class ChairliftAppLibraryTouchController(
         velocityTracker = null
     }
 
+    private fun applyDim(panel: View, width: Float) {
+        val progress = (1f - panel.translationX / width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        panel.setBackgroundColor(AndroidColor.argb((progress * 56f).toInt().coerceIn(0, 56), 0, 0, 0))
+    }
+
     private fun resetToClosed() {
         isOpen = false
         isAppLibraryOpen = false
@@ -178,6 +185,7 @@ class ChairliftAppLibraryTouchController(
             panel.isClickable = false
             panel.isFocusable = false
             panel.translationX = screenWidth()
+            panel.setBackgroundColor(AndroidColor.TRANSPARENT)
             (panel.parent as? ViewGroup)?.removeView(panel)
         }
         launcher.workspace?.let { ws ->
@@ -195,7 +203,7 @@ class ChairliftAppLibraryTouchController(
 
     private fun refreshData() {
         val currentApps = launcher.appsView?.appsStore?.apps?.toList().orEmpty()
-        if (currentApps.isNotEmpty()) {
+        if (launcher.appsView?.appsStore != null) {
             cachedApps.value = currentApps
         }
         cachedStyle.value = ChairliftAppLibraryStyle(
@@ -309,6 +317,7 @@ class ChairliftAppLibraryTouchController(
                 velocityTracker?.addMovement(ev)
                 val dx = ev.x - downX
                 panel.translationX = (startTranslationX + dx).coerceIn(0f, width)
+                applyDim(panel, width)
                 val offset = panel.translationX - width
                 launcher.workspace?.translationX = offset
                 launcher.hotseat?.translationX = offset
@@ -370,6 +379,7 @@ class ChairliftAppLibraryTouchController(
                 if (gen == animGen) {
                     panel.translationX = value
                     val liveWidth = screenWidth()
+                    applyDim(panel, liveWidth)
                     val offset = value - liveWidth
                     launcher.workspace?.translationX = offset
                     launcher.hotseat?.translationX = offset
@@ -385,6 +395,7 @@ class ChairliftAppLibraryTouchController(
                     panel.isClickable = false
                     panel.isFocusable = false
                     panel.translationX = screenWidth()
+            panel.setBackgroundColor(AndroidColor.TRANSPARENT)
                     (panel.parent as? ViewGroup)?.removeView(panel)
                     launcher.workspace?.let { ws ->
                         ws.visibility = View.VISIBLE
