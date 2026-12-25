@@ -200,7 +200,7 @@ class PreferenceManager @Inject constructor(
     val chairliftAppLibraryOpacity = IntPref("pref_chairlift_app_library_opacity", 55, recreate)
     val chairliftAppLibraryTopPadding = IntPref("pref_chairlift_app_library_top_padding", 24, recreate)
     val chairliftAppLibraryColumnsFolded = IntPref("pref_chairlift_app_library_columns_folded", 2, recreate)
-    val chairliftAppLibraryColumnsUnfolded = IntPref("pref_chairlift_app_library_columns_unfolded", 3, recreate)
+    val chairliftAppLibraryColumnsUnfolded = IntPref("pref_chairlift_app_library_columns_unfolded", 4, recreate)
 
 // Chairlift: Dedicated Spotlight preferences (appearance + search sources)
 val chairliftSpotlightCornerRadius = IntPref("pref_chairlift_spotlight_corner_radius", 24, recreate)
