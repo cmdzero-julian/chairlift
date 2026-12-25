@@ -232,11 +232,12 @@ fun resolveFolderPreviewColor(context: Context): Int {
  */
 fun resolveFolderBackgroundColor(context: Context): Int {
     val custom = getCustomFolderColor(context)
-    return if (custom != 0) {
+    val base = if (custom != 0) {
         custom
     } else {
         ColorTokens.FolderBackgroundColor.resolveColor(context)
     }
+    return ColorUtils.setAlphaComponent(base, getFolderBackgroundAlpha(context))
 }
 
 /** Get the actual folder anim duration with user's speed setting applied in milliseconds */
