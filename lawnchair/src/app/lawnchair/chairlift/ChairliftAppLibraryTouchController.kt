@@ -49,17 +49,6 @@ class ChairliftAppLibraryTouchController(
                 isOpenFlag = value
             }
     }
-    init {
-        panelViewRef?.get()?.let { stale ->
-            if (stale.context !== launcher) {
-                (stale.parent as? ViewGroup)?.removeView(stale)
-                panelViewRef = null
-                isOpenFlag = false
-            }
-        }
-        activeController = WeakReference(this)
-        runCatching { launcher.appsView?.appsStore?.addUpdateListener(appsUpdateListener) }
-    }
     private val prefs = PreferenceManager.getInstance(launcher)
     private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop
     private val minFlingVelocity = ViewConfiguration.get(launcher).scaledMinimumFlingVelocity
@@ -81,10 +70,23 @@ class ChairliftAppLibraryTouchController(
     }
 
     private var panelContainer: FrameLayout? = null
-    private val appsUpdateListener = com.android.launcher3.allapps.AllAppsStore.OnUpdateListener { refreshData() }
+    private val appsUpdateListener = com.android.launcher3.allapps.AllAppsStore.OnUpdateListener { 
+        launcher.dragLayer?.post { runCatching { refreshData() } }
+    }
     private val cachedApps = mutableStateOf<List<AppInfo>>(emptyList())
     private val cachedStyle = mutableStateOf(ChairliftAppLibraryStyle())
-
+    init {
+        panelViewRef?.get()?.let { stale ->
+            if (stale.context !== launcher) {
+                (stale.parent as? ViewGroup)?.removeView(stale)
+                panelViewRef = null
+                isOpenFlag = false
+            }
+        }
+        activeController = WeakReference(this)
+        runCatching { launcher.appsView?.appsStore?.addUpdateListener(appsUpdateListener) }
+    }
+    
     private fun ensurePanel(): FrameLayout {
         listOfNotNull(panelContainer, panelViewRef?.get() as? FrameLayout).distinct().forEach { panel ->
             if (panel.context !== launcher) {
