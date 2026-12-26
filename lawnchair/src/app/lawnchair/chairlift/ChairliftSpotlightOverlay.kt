@@ -76,6 +76,9 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences.PreferenceManager
+import app.lawnchair.preferences2.asState
+import app.lawnchair.preferences2.preferenceManager2
+import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.search.adapter.SearchAdapterItem
 import app.lawnchair.search.algorithms.LawnchairLocalSearchAlgorithm
 import com.android.launcher3.allapps.BaseAllAppsAdapter
@@ -386,8 +389,10 @@ private fun ChairliftSpotlightContent(
     val launcherApps = remember(context) {
         context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
     }
-    val algorithm = remember(context) {
-        LawnchairLocalSearchAlgorithm(context)
+    val searchPrefs = remember(context) { PreferenceManager.getInstance(context) }
+    val searchAlgorithmPref by preferenceManager2().searchAlgorithm.asState()
+    val algorithm = remember(context, searchAlgorithmPref) {
+        LawnchairSearchAlgorithm.create(context)
     }
 
     var query by remember(openKey) { mutableStateOf("") }
@@ -475,7 +480,23 @@ private fun ChairliftSpotlightContent(
                             target = target,
                         )
                     }
-                rows = parsed
+                val showApps = searchAlgorithmPref == LawnchairSearchAlgorithm.APP_SEARCH || searchPrefs.searchResultApps.get()
+                val showShortcuts = searchPrefs.searchResultShortcuts.get()
+                val showWeb = searchPrefs.searchResultStartPageSuggestion.get()
+                val showPeople = searchPrefs.searchResultPeople.get()
+                val showFiles = searchPrefs.searchResultFilesToggle.get()
+                val showSettings = searchPrefs.searchResultSettingsEntry.get() || searchPrefs.searchResultSettings.get()
+                rows = parsed.filter { row ->
+                    when (spotlightSectionLabel(row)) {
+                        "APPS" -> showApps
+                        "SHORTCUTS" -> showShortcuts
+                        "WEB" -> showWeb
+                        "CONTACTS" -> showPeople
+                        "FILES" -> showFiles
+                        "SETTINGS" -> showSettings
+                        else -> true
+                    }
+                }
             }
 
             override fun clearSearchResult() {
@@ -508,7 +529,6 @@ private fun ChairliftSpotlightContent(
                     .heightIn(min = 66.dp)
                     .clip(searchBarShape)
                     .background(bubbleFill)
-                    .border(width = 1.dp, color = bubbleBorder, shape = searchBarShape)
                     .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
                 if (query.isEmpty()) {
