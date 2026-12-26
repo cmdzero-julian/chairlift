@@ -189,7 +189,7 @@ class PreferenceManager @Inject constructor(
     
     val enableWallpaperBlur = BoolPref("pref_enableWallpaperBlur", true, recreate)
     val wallpaperBlur = IntPref("pref_wallpaperBlur", 32, recreate)
-    val folderBackgroundBlur = IntPref("pref_folderBackgroundBlur", 16, doNothing)
+    val folderBackgroundBlur = IntPref("pref_folderBackgroundBlur", 16, recreate)
     val wallpaperBlurFactorThreshold = FloatPref("pref_wallpaperBlurFactor", 3.0F, recreate)
 
     val drawerList = BoolPref("pref_drawerList", true, recreate)
