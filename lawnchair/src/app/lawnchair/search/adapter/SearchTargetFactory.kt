@@ -498,18 +498,23 @@ object FilesTarget {
 
 object ContactsTarget {
     fun displayContactPhoto(context: Context, name: String, contactUri: Uri): Icon {
-        var inputStream: InputStream? = null
-        try {
-            inputStream = context.contentResolver.openInputStream(contactUri)
-            inputStream?.use { input ->
-                val bitmap = BitmapFactory.decodeStream(input)
-                return Icon.createWithAdaptiveBitmap(bitmap)
-            }
-        } catch (e: IOException) {
-            // ignore
-        } finally {
-            inputStream?.close()
+        if (contactUri != Uri.EMPTY && contactUri.toString().isNotBlank()) {
+           var inputStream: InputStream? = null
+           try {
+inputStream = context.contentResolver.openInputStream(contactUri)
+                inputStream?.use { input ->
+                    val bitmap = BitmapFactory.decodeStream(input)
+                    if (bitmap != null) {
+                        return Icon.createWithAdaptiveBitmap(bitmap)
+                    }
+                }
+                } catch (_: Throwable) {
+               // Fall back to initial avatar if photo cannot be read or decoded
+               } finally {
+               runCatching { inputStream?.close() }
+           }
         }
+
 
         // If contact photo is not available, create an icon with the first letter of the contact's name
         val initial = if (name.isNotEmpty()) name[0].uppercaseChar().toString() else "U"
