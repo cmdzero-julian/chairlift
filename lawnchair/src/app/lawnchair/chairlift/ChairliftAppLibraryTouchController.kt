@@ -21,6 +21,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences.PreferenceManager
 import com.android.launcher3.LauncherState
+import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.util.TouchController
 import java.lang.ref.WeakReference
@@ -230,6 +231,12 @@ class ChairliftAppLibraryTouchController(
                 draggingPanel = false
                 recycleVelocityTracker()
             }
+            return false
+        }
+        if (AbstractFloatingView.getTopOpenView(launcher) != null) {
+            tracking = false
+            draggingPanel = false
+            recycleVelocityTracker()
             return false
         }
 
