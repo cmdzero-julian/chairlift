@@ -284,6 +284,12 @@ public class PreviewBackground extends DelegatedCellDrawing {
     }
 
     public void drawBackground(Canvas canvas) {
+        if (mInvalidateDelegate != null) {
+            float blurRadiusPx = getScaledRadius();
+            float blurOx = getOffsetX();
+            float blurOy = getOffsetY();
+            app.lawnchair.chairlift.ChairliftFolderBlur.drawBlurredBackdrop(canvas, mInvalidateDelegate, getClipPath().getPath(), blurOx, blurOy, blurOx + 2f * blurRadiusPx, blurOy + 2f * blurRadiusPx);
+        }
         mPaint.setStyle(Paint.Style.FILL);
         if (mContext != null) { mBgColor = LawnchairUtilsKt.resolveFolderPreviewColor(mContext); }
         mPaint.setColor(getBgColor());
