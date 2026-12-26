@@ -11,33 +11,44 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
-import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -78,13 +89,13 @@ import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
+import app.lawnchair.search.adapter.HISTORY
+import app.lawnchair.search.adapter.SearchAdapterItem
 import app.lawnchair.search.algorithms.LawnchairASISearchAlgorithm
 import app.lawnchair.search.algorithms.LawnchairAppSearchAlgorithm
-import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
-import app.lawnchair.search.adapter.SearchAdapterItem
 import app.lawnchair.search.algorithms.LawnchairLocalSearchAlgorithm
+import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import com.android.launcher3.allapps.BaseAllAppsAdapter
-import com.android.launcher3.model.ItemInstallQueue
 import com.android.launcher3.search.SearchCallback
 import java.lang.ref.WeakReference
 import java.util.ArrayList
@@ -357,10 +368,11 @@ private data class SpotlightSearchRow(
     val target: SearchTargetCompat,
 )
 
-private fun spotlightSectionLabel(row: SpotlightSearchRow): String {
+private fun spotlightSectionKey(row: SpotlightSearchRow): String {
     val target = row.target
     val rt = target.resultType
     return when {
+        target.packageName == HISTORY -> "HISTORY"
         rt == SearchTargetCompat.RESULT_TYPE_SUGGESTIONS ||
             rt == SearchTargetCompat.RESULT_TYPE_REDIRECTION ||
             row.title.startsWith("Search web", ignoreCase = true) -> "WEB"
@@ -375,6 +387,30 @@ private fun spotlightSectionLabel(row: SpotlightSearchRow): String {
         !target.packageName.isNullOrBlank() && target.searchAction == null -> "APPS"
         else -> "WEB"
     }
+}
+
+private fun spotlightSectionDisplayName(key: String): String = when (key) {
+    "APPS" -> "Apps"
+    "SHORTCUTS" -> "Shortcuts"
+    "CONTACTS" -> "Contacts"
+    "SETTINGS" -> "Settings"
+    "CALCULATOR" -> "Calculator"
+    "FILES" -> "Files"
+    "HISTORY" -> "Recent"
+    "WEB" -> "Suggestions"
+    else -> key.lowercase().replaceFirstChar { it.uppercase() }
+}
+
+private fun spotlightSectionOrder(key: String): Int = when (key) {
+    "CALCULATOR" -> 0
+    "APPS" -> 1
+    "SHORTCUTS" -> 2
+    "CONTACTS" -> 3
+    "SETTINGS" -> 4
+    "FILES" -> 5
+    "HISTORY" -> 6
+    "WEB" -> 7
+    else -> 8
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -408,11 +444,13 @@ private fun ChairliftSpotlightContent(
 
     var query by remember(openKey) { mutableStateOf("") }
     var rows by remember(openKey) { mutableStateOf<List<SpotlightSearchRow>>(emptyList()) }
-    val sortedRows = remember(rows) {
-        rows.sortedBy { if (spotlightSectionLabel(it) == "WEB") 1 else 0 }
+    val groupedSections = remember(rows) {
+        rows.groupBy { spotlightSectionKey(it) }
+            .entries
+            .sortedBy { spotlightSectionOrder(it.key) }
     }
     val focusRequester = remember { FocusRequester() }
-    val shape = RoundedCornerShape(cornerRadiusDp.dp)
+    val cardShape = RoundedCornerShape(cornerRadiusDp.dp)
     val searchBarShape = RoundedCornerShape(33.dp)
     val density = LocalDensity.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -437,11 +475,13 @@ private fun ChairliftSpotlightContent(
         maxOf(measured, statusBarTop + 12.dp)
     }
     val isDark = isSystemInDarkTheme()
-    val bubbleFill = if (isDark) Color.Black else Color.White
+    val cardAlpha = (opacityPercent / 100f).coerceIn(0.15f, 1f)
+    val bubbleFill = (if (isDark) Color(0xFF1C1C1E) else Color.White).copy(alpha = cardAlpha)
     val bubbleBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
-    val dividerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+    val dividerColor = if (isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.08f)
+    val badgeBgColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)
     val primaryTextColor = if (isDark) Color.White else Color.Black
-    val secondaryTextColor = if (isDark) Color.White.copy(alpha = 0.55f) else Color(0xFF6E6E73)
+    val secondaryTextColor = if (isDark) Color.White.copy(alpha = 0.60f) else Color(0xFF6E6E73)
     val mutedTextColor = if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF6E6E73)
 
     DisposableEffect(algorithm) {
@@ -505,8 +545,9 @@ private fun ChairliftSpotlightContent(
                 val showFiles = searchPrefs.searchResultFilesToggle.get()
                 val showSettings = searchPrefs.searchResultSettingsEntry.get() || searchPrefs.searchResultSettings.get()
                 val showCalc = searchPrefs.searchResultCalculator.get()
+                val showHistory = searchPrefs.searchResulRecentSuggestion.get()
                 rows = parsed.filter { row ->
-                    when (spotlightSectionLabel(row)) {
+                    when (spotlightSectionKey(row)) {
                         "APPS" -> showApps
                         "SHORTCUTS" -> showShortcuts
                         "WEB" -> showWeb
@@ -514,6 +555,7 @@ private fun ChairliftSpotlightContent(
                         "FILES" -> showFiles
                         "SETTINGS" -> showSettings
                         "CALCULATOR" -> showCalc
+                        "HISTORY" -> showHistory
                         else -> true
                     }
                 }
@@ -569,147 +611,308 @@ private fun ChairliftSpotlightContent(
                 )
             }
 
-            if (sortedRows.isNotEmpty()) {
-            DisposableEffect(Unit) { onDispose { ChairliftSpotlightOverlay.resultsRect = null } }
-                Spacer(modifier = Modifier.height(10.dp))
-                Surface(
-                    shape = shape,
-                    color = bubbleFill,
+            if (groupedSections.isNotEmpty()) {
+                DisposableEffect(Unit) { onDispose { ChairliftSpotlightOverlay.resultsRect = null } }
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                    .onGloballyPositioned { coords ->
-                        val r = coords.boundsInRoot()
-                        ChairliftSpotlightOverlay.resultsRect = RectF(r.left, r.top, r.right, r.bottom)
-                    }
-                        .border(width = 1.dp, color = bubbleBorder, shape = searchBarShape),
+                        .heightIn(max = 460.dp)
+                        .onGloballyPositioned { coords ->
+                            val r = coords.boundsInRoot()
+                            ChairliftSpotlightOverlay.resultsRect = RectF(r.left, r.top, r.right, r.bottom)
+                        }
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 420.dp)
-                            .verticalScroll(rememberScrollState())
-                            .padding(vertical = 6.dp),
-                    ) {
-                        var lastSection: String? = null
-                        sortedRows.forEachIndexed { index, row ->
-                            val section = spotlightSectionLabel(row)
-                            if (section != lastSection) {
-                                if (lastSection != null) SpotlightDivider(dividerColor)
+                    groupedSections.forEach { (sectionKey, sectionRows) ->
+                        Surface(
+                            shape = cardShape,
+                            color = bubbleFill,
+                            border = BorderStroke(0.5.dp, bubbleBorder),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp),
+                            ) {
                                 Text(
-                                    text = section,
-                                    color = mutedTextColor,
-                                    fontSize = 10.sp,
+                                    text = spotlightSectionDisplayName(sectionKey),
+                                    color = secondaryTextColor,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(
                                         start = 16.dp,
                                         end = 16.dp,
-                                        top = if (lastSection == null) 8.dp else 10.dp,
-                                        bottom = 4.dp,
+                                        top = 6.dp,
+                                        bottom = 6.dp,
                                     ),
                                 )
-                                lastSection = section
-                            } else if (index > 0) {
                                 SpotlightDivider(dividerColor)
-                            }
-                            val target = row.target
-                            val action = target.searchAction
-                            val shortcut = target.shortcutInfo
-                            val pkg = target.packageName.orEmpty()
-                            val user = target.userHandle
-                            val pkgName = row.target.packageName
-val matchedApp = remember(pkgName) {
-    if (pkgName.isNullOrBlank()) null
-    else ChairliftSpotlightOverlay.activeLauncher?.get()?.appsView?.appsStore?.apps
-        ?.firstOrNull { it.targetComponent?.packageName == pkgName }
-}
-var showMenu by remember(pkgName) { mutableStateOf(false) }
-Box(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            onDismiss()
-                                            val pi = action?.pendingIntent
-                                            val intent = action?.intent
-                                            when {
-                                                pi != null -> runCatching { pi.send() }
-                                                intent != null -> runCatching {
-                                                    context.startActivity(
-                                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+
+                                sectionRows.forEachIndexed { index, row ->
+                                    if (index > 0) {
+                                        SpotlightDivider(dividerColor)
+                                    }
+                                    val target = row.target
+                                    val action = target.searchAction
+                                    val shortcut = target.shortcutInfo
+                                    val pkg = target.packageName.orEmpty()
+                                    val pkgName = row.target.packageName
+                                    val matchedApp = remember(pkgName) {
+                                        if (pkgName.isNullOrBlank()) null
+                                        else ChairliftSpotlightOverlay.activeLauncher?.get()?.appsView?.appsStore?.apps
+                                            ?.firstOrNull { it.targetComponent?.packageName == pkgName }
+                                    }
+                                    var showMenu by remember(pkgName) { mutableStateOf(false) }
+
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .combinedClickable(
+                                                    onClick = {
+                                                        onDismiss()
+                                                        val pi = action?.pendingIntent
+                                                        val intent = action?.intent
+                                                        when {
+                                                            pi != null -> runCatching { pi.send() }
+                                                            intent != null -> runCatching {
+                                                                context.startActivity(
+                                                                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                                )
+                                                            }
+                                                            shortcut != null -> runCatching {
+                                                                launcherApps?.startShortcut(shortcut, null, null)
+                                                            }
+                                                            pkg.isNotBlank() -> runCatching {
+                                                                context.packageManager
+                                                                    .getLaunchIntentForPackage(pkg)
+                                                                    ?.let {
+                                                                        context.startActivity(
+                                                                            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                                        )
+                                                                    }
+                                                            }
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        if (matchedApp != null) {
+                                                            showMenu = true
+                                                        }
+                                                    },
+                                                )
+                                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                                        ) {
+                                            SpotlightRowLeadingIcon(
+                                                sectionKey = sectionKey,
+                                                row = row,
+                                                context = context,
+                                                badgeBgColor = badgeBgColor,
+                                                iconTint = secondaryTextColor,
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = row.title,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = primaryTextColor,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                if (!row.subtitle.isNullOrBlank()) {
+                                                    Text(
+                                                        text = row.subtitle,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = secondaryTextColor,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
                                                     )
                                                 }
-                                                shortcut != null -> runCatching {
-                                                    launcherApps?.startShortcut(shortcut, null, null)
-                                                }
-                                                pkg.isNotBlank() -> runCatching {
-                                                    context.packageManager
-                                                        .getLaunchIntentForPackage(pkg)
-                                                        ?.let {
-                                                            context.startActivity(
-                                                                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                                            )
-                                                        }
-                                                }
                                             }
-                                        },
-                                        onLongClick = {
-                                           if (matchedApp != null) {
-    showMenu = true
-                                           }
-                                        },
-                                    )
-                                    .padding(horizontal = 16.dp, vertical = 11.dp),
-                            ) {
-                                if ((section == "APPS" || section == "SHORTCUTS") && pkg.isNotBlank()) {
-                                    val appIcon = remember(pkg) {
-                                        runCatching {
-                                            context.packageManager.getApplicationIcon(pkg).toBitmap().asImageBitmap()
-                                        }.getOrNull()
-                                    }
-                                    if (appIcon != null) {
-                                        Image(
-                                            bitmap = appIcon,
-                                            contentDescription = null,
-                                            modifier = Modifier
-                                                .size(36.dp)
-                                                .clip(RoundedCornerShape(8.dp)),
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = row.title,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = primaryTextColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (!row.subtitle.isNullOrBlank()) {
-                                        Text(
-                                            text = row.subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = secondaryTextColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                            if (sectionKey == "WEB") {
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Icon(
+                                                    imageVector = Icons.Rounded.NorthEast,
+                                                    contentDescription = null,
+                                                    tint = mutedTextColor,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                        if (matchedApp != null) {
+                                            AppLongPressMenu(
+                                                expanded = showMenu,
+                                                app = matchedApp,
+                                                onDismiss = { showMenu = false },
+                                            )
+                                        }
                                     }
                                 }
                             }
-                            if (matchedApp != null) {
-    AppLongPressMenu(
-        expanded = showMenu,
-        app = matchedApp,
-        onDismiss = { showMenu = false },
-    )
-}
-}
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SpotlightRowLeadingIcon(
+    sectionKey: String,
+    row: SpotlightSearchRow,
+    context: Context,
+    badgeBgColor: Color,
+    iconTint: Color,
+) {
+    val target = row.target
+    val action = target.searchAction
+    val pkg = target.packageName.orEmpty()
+
+    when (sectionKey) {
+        "APPS", "SHORTCUTS" -> {
+            val appIcon = remember(pkg, action?.id) {
+                runCatching {
+                    val drawable = action?.icon?.loadDrawable(context)
+                        ?: if (pkg.isNotBlank()) context.packageManager.getApplicationIcon(pkg) else null
+                    drawable?.toBitmap(96, 96)?.asImageBitmap()
+                }.getOrNull()
+            }
+            if (appIcon != null) {
+                Image(
+                    bitmap = appIcon,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(9.dp)),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+            }
+        }
+
+        "CONTACTS" -> {
+            val contactIcon = remember(action?.id) {
+                runCatching {
+                    action?.icon?.loadDrawable(context)?.toBitmap(96, 96)?.asImageBitmap()
+                }.getOrNull()
+            }
+            if (contactIcon != null) {
+                Image(
+                    bitmap = contactIcon,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape),
+                )
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(badgeBgColor),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Person,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+        }
+
+        "FILES" -> {
+            val fileThumb = remember(action?.id) {
+                runCatching {
+                    action?.icon?.loadDrawable(context)?.toBitmap(96, 96)?.asImageBitmap()
+                }.getOrNull()
+            }
+            if (fileThumb != null) {
+                Image(
+                    bitmap = fileThumb,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(badgeBgColor),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Description,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+        }
+
+        "SETTINGS" -> {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(badgeBgColor),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+        }
+
+        "CALCULATOR" -> {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(badgeBgColor),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Calculate,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+        }
+
+        "HISTORY" -> {
+            Icon(
+                imageVector = Icons.Rounded.History,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+        }
+
+        "WEB" -> {
+            val isRedirect = target.resultType == SearchTargetCompat.RESULT_TYPE_REDIRECTION
+            Icon(
+                imageVector = if (isRedirect) Icons.Rounded.Public else Icons.Rounded.Search,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
         }
     }
 }
