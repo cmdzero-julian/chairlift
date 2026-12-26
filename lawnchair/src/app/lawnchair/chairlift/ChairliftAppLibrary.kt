@@ -63,6 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lawnchair.preferences.preferenceManager
+import app.lawnchair.preferences.getAdapter
+import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.util.categorizeAppsWithSystemAndGoogle
@@ -100,8 +102,13 @@ fun ChairliftAppLibrary(
         }
     }
 
-    val categories = remember(apps, context) {
-        categorizeChairliftApps(apps, context)
+    val hiddenApps by prefs2.hiddenApps.asState()
+    val visibleApps = remember(apps, hiddenApps) {
+        apps.filter { it.toComponentKey().toString() !in hiddenApps }
+    }
+
+    val categories = remember(visibleApps, context) {
+        categorizeChairliftApps(visibleApps, context)
     }
 
     val expandedCategory = remember(expandedCategoryName, categories) {
@@ -179,8 +186,8 @@ fun ChairliftAppLibrary(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(activeCategory.second) { app ->
-                            var showMenu by remember { mutableStateOf(false) }
+                        items(activeCategory.second, key = { it.toComponentKey().toString() }) { app ->
+                            var showMenu by remember(app.toComponentKey()) { mutableStateOf(false) }
                             Box {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -402,7 +409,7 @@ private fun CategoryAppTile(
     onLaunch: (AppInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showMenu by remember { mutableStateOf(false) }
+    var showMenu by remember(app?.toComponentKey()) { mutableStateOf(false) }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -459,6 +466,9 @@ internal fun AppLongPressMenu(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val prefs2 = preferenceManager2()
+    val hiddenApps by prefs2.hiddenApps.asState()
+    val hiddenAppsAdapter = prefs2.hiddenApps.getAdapter()
     val pkg = app.targetComponent?.packageName
     val isSystemApp = remember(pkg, context) {
         if (pkg == null) true
@@ -492,6 +502,7 @@ internal fun AppLongPressMenu(
                     val icon = Utilities.loadFullDrawableWithoutTheme(launcher, app, 0, 0, outObj)
                     val defaultTitle = (outObj[0] as? LauncherActivityInfo)?.label?.toString()
                         ?: app.title?.toString().orEmpty()
+                    ChairliftAppLibraryTouchController.forceClose(launcher)
                     AbstractFloatingView.closeAllOpenViews(launcher)
                     ComposeBottomSheet.show(
                         context = launcher,
@@ -504,6 +515,22 @@ internal fun AppLongPressMenu(
                         ) { close(true) }
                     }
                 }
+            },
+        )
+        val componentKeyStr = app.toComponentKey().toString()
+        val isHidden = hiddenApps.contains(componentKeyStr)
+        DropdownMenuItem(
+            text = { Text(if (isHidden) "Unhide app" else "Hide app") },
+            onClick = {
+                val updated = hiddenApps.toMutableSet()
+                if (isHidden) updated.remove(componentKeyStr) else updated.add(componentKeyStr)
+                hiddenAppsAdapter.onChange(updated)
+                Toast.makeText(
+                    context,
+                    if (isHidden) "App unhidden" else "Hidden from App Library",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                onDismiss()
             },
         )
         DropdownMenuItem(
