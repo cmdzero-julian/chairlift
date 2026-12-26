@@ -75,6 +75,12 @@ fun FolderPreferences(
                 valueRange = 0F..1F,
                 showAsPercentage = true,
             )
+            SliderPreference(
+                label = "Folder background blur",
+                adapter = prefs.folderBackgroundBlur.getAdapter(),
+                step = 1,
+                valueRange = 0..25,
+            )
         }
         PreferenceGroup(heading = stringResource(id = R.string.grid)) {
             SliderPreference(
