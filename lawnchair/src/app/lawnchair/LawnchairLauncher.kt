@@ -25,6 +25,7 @@ import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.util.Pair
 import android.view.Display
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import android.window.SplashScreen
@@ -311,9 +312,32 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
     }
 
+   private fun TouchController.guardWhenOverlayOpen(
+        allowWhenSpotlightOpen: Boolean = false,
+        allowWhenAppLibraryOpen: Boolean = false,
+    ): TouchController = object : TouchController {
+        override fun onControllerInterceptTouchEvent(ev: MotionEvent): Boolean {
+            if (!allowWhenAppLibraryOpen && app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) return false
+            if (!allowWhenSpotlightOpen && app.lawnchair.chairlift.ChairliftSpotlightOverlay.isOpen) return false
+            return this@guardWhenOverlayOpen.onControllerInterceptTouchEvent(ev)
+        }
+
+        override fun onControllerTouchEvent(ev: MotionEvent): Boolean {
+            return this@guardWhenOverlayOpen.onControllerTouchEvent(ev)
+        }
+    }
+
     override fun createTouchControllers(): Array<TouchController> {
+        val spotlightController = app.lawnchair.chairlift.ChairliftSpotlightTouchController(this)
+            .guardWhenOverlayOpen(allowWhenSpotlightOpen = true, allowWhenAppLibraryOpen = false)
+        val appLibraryController = ChairliftAppLibraryTouchController(this)
+            .guardWhenOverlayOpen(allowWhenSpotlightOpen = false, allowWhenAppLibraryOpen = true)
         val verticalSwipeController = VerticalSwipeTouchController(this, gestureController)
-       return arrayOf<TouchController>(app.lawnchair.chairlift.ChairliftSpotlightTouchController(this), verticalSwipeController, ChairliftAppLibraryTouchController(this)) + super.createTouchControllers() 
+            .guardWhenOverlayOpen()
+        val baseControllers = super.createTouchControllers()
+            .map { it.guardWhenOverlayOpen() }
+            .toTypedArray()
+        return arrayOf(appLibraryController, spotlightController, verticalSwipeController) + baseControllers
     }
 
     override fun handleHomeTap() {
