@@ -2046,6 +2046,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             // clipPath is non-null while clip reveal animation is playing
             int count = canvas.save();
             canvas.clipPath(mClipPath.getPath());
+           app.lawnchair.chairlift.ChairliftFolderBlur.drawBlurredBackdrop(canvas, this, mClipPath.getPath(), 0f, 0f, getWidth(), getHeight());
             mBackground.draw(canvas);
             if (!mIsAnimatingClosed) {
                 // If animating open, clip the content to the clip path to keep in bounds.
@@ -2057,6 +2058,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                 super.dispatchDraw(canvas);
             }
         } else {
+            app.lawnchair.chairlift.ChairliftFolderBlur.drawBlurredRoundedBackdrop(canvas, this, mBackground.getCornerRadius());
             mBackground.draw(canvas);
             super.dispatchDraw(canvas);
         }
