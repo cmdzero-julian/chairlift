@@ -78,6 +78,8 @@ import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
+import app.lawnchair.search.algorithms.LawnchairASISearchAlgorithm
+import app.lawnchair.search.algorithms.LawnchairAppSearchAlgorithm
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.search.adapter.SearchAdapterItem
 import app.lawnchair.search.algorithms.LawnchairLocalSearchAlgorithm
@@ -362,6 +364,7 @@ private fun spotlightSectionLabel(row: SpotlightSearchRow): String {
         rt == SearchTargetCompat.RESULT_TYPE_SUGGESTIONS ||
             rt == SearchTargetCompat.RESULT_TYPE_REDIRECTION ||
             row.title.startsWith("Search web", ignoreCase = true) -> "WEB"
+        rt == SearchTargetCompat.RESULT_TYPE_CALCULATOR -> "CALCULATOR"
         rt == SearchTargetCompat.RESULT_TYPE_APPLICATION -> "APPS"
         rt == SearchTargetCompat.RESULT_TYPE_SHORTCUT -> "SHORTCUTS"
         rt == SearchTargetCompat.RESULT_TYPE_SETTING_TILE ||
@@ -392,7 +395,15 @@ private fun ChairliftSpotlightContent(
     val searchPrefs = remember(context) { PreferenceManager.getInstance(context) }
     val searchAlgorithmPref by preferenceManager2().searchAlgorithm.asState()
     val algorithm = remember(context, searchAlgorithmPref) {
-        LawnchairSearchAlgorithm.create(context)
+        when {
+            searchAlgorithmPref == LawnchairSearchAlgorithm.ASI_SEARCH &&
+                LawnchairSearchAlgorithm.isASISearchEnabled(context) ->
+                LawnchairASISearchAlgorithm(context)
+            searchAlgorithmPref == LawnchairSearchAlgorithm.LOCAL_SEARCH ->
+                LawnchairLocalSearchAlgorithm(context)
+            else ->
+                LawnchairAppSearchAlgorithm(context)
+        }
     }
 
     var query by remember(openKey) { mutableStateOf("") }
@@ -446,7 +457,7 @@ private fun ChairliftSpotlightContent(
         }
     }
 
-    LaunchedEffect(query, algorithm) {
+    LaunchedEffect(query, algorithm, openKey) {
         val q = query.trim()
         if (q.isEmpty()) {
             runCatching { algorithm.cancel(true) }
@@ -462,6 +473,13 @@ private fun ChairliftSpotlightContent(
                     .filterIsInstance<SearchAdapterItem>()
                     .mapNotNull { adapterItem ->
                         val target = adapterItem.searchTarget ?: return@mapNotNull null
+                        val rt = target.resultType
+                        if (rt == SearchTargetCompat.RESULT_TYPE_SECTION_HEADER ||
+                            rt == SearchTargetCompat.RESULT_TYPE_EMPTY_RESULT ||
+                            rt == SearchTargetCompat.RESULT_TYPE_SEARCH_SETTINGS
+                        ) {
+                            return@mapNotNull null
+                        }
                         val action = target.searchAction
                         val pkg = target.packageName.orEmpty()
                         val title = action?.title?.toString()?.takeIf { it.isNotBlank() }
@@ -482,10 +500,11 @@ private fun ChairliftSpotlightContent(
                     }
                 val showApps = searchAlgorithmPref == LawnchairSearchAlgorithm.APP_SEARCH || searchPrefs.searchResultApps.get()
                 val showShortcuts = searchPrefs.searchResultShortcuts.get()
-                val showWeb = searchPrefs.searchResultStartPageSuggestion.get()
+                val showWeb = searchAlgorithmPref != LawnchairSearchAlgorithm.APP_SEARCH && searchPrefs.searchResultStartPageSuggestion.get()
                 val showPeople = searchPrefs.searchResultPeople.get()
                 val showFiles = searchPrefs.searchResultFilesToggle.get()
                 val showSettings = searchPrefs.searchResultSettingsEntry.get() || searchPrefs.searchResultSettings.get()
+                val showCalc = searchPrefs.searchResultCalculator.get()
                 rows = parsed.filter { row ->
                     when (spotlightSectionLabel(row)) {
                         "APPS" -> showApps
@@ -494,6 +513,7 @@ private fun ChairliftSpotlightContent(
                         "CONTACTS" -> showPeople
                         "FILES" -> showFiles
                         "SETTINGS" -> showSettings
+                        "CALCULATOR" -> showCalc
                         else -> true
                     }
                 }
