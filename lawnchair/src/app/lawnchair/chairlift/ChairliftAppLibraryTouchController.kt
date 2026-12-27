@@ -4,6 +4,10 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Color as AndroidColor
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.os.Build
+import android.widget.ImageView
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -42,7 +46,8 @@ class ChairliftAppLibraryTouchController(
         @Volatile
         private var panelViewRef: WeakReference<View>? = null
         @Volatile private var activeController: WeakReference<ChairliftAppLibraryTouchController>? = null
-        fun forceClose(launcher: LawnchairLauncher) { activeController?.get()?.resetToClosed(); panelViewRef?.get()?.let { panel -> panel.visibility = View.GONE; panel.isClickable = false; panel.isFocusable = false; (panel.parent as? ViewGroup)?.removeView(panel); launcher.dragLayer?.removeView(panel) }; isOpenFlag = false; launcher.workspace?.visibility = View.VISIBLE; launcher.workspace?.translationX = 0f; launcher.hotseat?.visibility = View.VISIBLE; launcher.hotseat?.translationX = 0f }
+        @Volatile private var backdropViewRef: WeakReference<ImageView>? = null
+        fun forceClose(launcher: LawnchairLauncher) { backdropViewRef?.get()?.let { bg -> bg.alpha = 0f; bg.visibility = View.GONE; (bg.parent as? ViewGroup)?.removeView(bg); launcher.dragLayer?.removeView(bg) }; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { runCatching { launcher.window?.setBackgroundBlurRadius(0) } }; activeController?.get()?.resetToClosed(); panelViewRef?.get()?.let { panel -> panel.visibility = View.GONE; panel.isClickable = false; panel.isFocusable = false; (panel.parent as? ViewGroup)?.removeView(panel); launcher.dragLayer?.removeView(panel) }; isOpenFlag = false; launcher.workspace?.visibility = View.VISIBLE; launcher.workspace?.translationX = 0f; launcher.hotseat?.visibility = View.VISIBLE; launcher.hotseat?.translationX = 0f }
         
         var isAppLibraryOpen: Boolean
             get() = isOpenFlag && panelViewRef?.get()?.visibility == View.VISIBLE
@@ -71,6 +76,7 @@ class ChairliftAppLibraryTouchController(
     }
 
     private var panelContainer: FrameLayout? = null
+    private var backdropView: ImageView? = null
     private val appsUpdateListener = com.android.launcher3.allapps.AllAppsStore.OnUpdateListener { 
         launcher.dragLayer?.post { runCatching { refreshData() } }
     }
@@ -174,14 +180,96 @@ class ChairliftAppLibraryTouchController(
         velocityTracker = null
     }
 
+    private fun ensureBackdrop(panel: View): ImageView {
+        val dm = launcher.resources.displayMetrics
+        val blurred = ChairliftFolderBlur.getAppLibraryBlurredWallpaper(launcher, dm.widthPixels, dm.heightPixels)
+        val existing = backdropView ?: backdropViewRef?.get()
+        val view = if (existing != null && existing.context === launcher) {
+            existing
+        } else {
+            (existing?.parent as? ViewGroup)?.removeView(existing)
+            ImageView(launcher).apply {
+                layoutParams = com.android.launcher3.views.BaseDragLayer.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ).apply { ignoreInsets = true }
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                isClickable = false
+                isFocusable = false
+                alpha = 0f
+                visibility = View.GONE
+            }
+        }
+        if (blurred != null && !blurred.isRecycled) {
+            view.setImageBitmap(blurred)
+            view.colorFilter = PorterDuffColorFilter(AndroidColor.argb(105, 0, 0, 0), PorterDuff.Mode.SRC_OVER)
+            view.setBackgroundColor(AndroidColor.TRANSPARENT)
+        } else {
+            view.setImageDrawable(null)
+            view.colorFilter = null
+            view.setBackgroundColor(AndroidColor.argb(120, 0, 0, 0))
+        }
+        val dragLayer = launcher.dragLayer
+        val panelIdx = dragLayer.indexOfChild(panel)
+        if (view.parent == null) {
+            val lp = com.android.launcher3.views.BaseDragLayer.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ).apply { ignoreInsets = true }
+            if (panelIdx >= 0) {
+                dragLayer.addView(view, panelIdx, lp)
+            } else {
+                dragLayer.addView(view, lp)
+            }
+        } else if (panelIdx >= 0 && dragLayer.indexOfChild(view) > panelIdx) {
+            dragLayer.removeView(view)
+            dragLayer.addView(
+                view,
+                panelIdx,
+                com.android.launcher3.views.BaseDragLayer.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ).apply { ignoreInsets = true },
+            )
+        }
+        backdropView = view
+        backdropViewRef = WeakReference(view)
+        return view
+    }
+
+    private fun clearBackdrop() {
+        listOfNotNull(backdropView, backdropViewRef?.get()).distinct().forEach { bg ->
+            bg.alpha = 0f
+            bg.visibility = View.GONE
+            (bg.parent as? ViewGroup)?.removeView(bg)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { launcher.window?.setBackgroundBlurRadius(0) }
+        }
+    }
+
     private fun applyDim(panel: View, width: Float) {
         val progress = (1f - panel.translationX / width.coerceAtLeast(1f)).coerceIn(0f, 1f)
-        panel.setBackgroundColor(AndroidColor.argb((progress * 56f).toInt().coerceIn(0, 56), 0, 0, 0))
+        panel.setBackgroundColor(AndroidColor.TRANSPARENT)
+        if (progress > 0.005f) {
+            val bg = ensureBackdrop(panel)
+            bg.visibility = View.VISIBLE
+            bg.alpha = progress
+        } else {
+            backdropView?.let { bg ->
+                bg.alpha = 0f
+                bg.visibility = View.GONE
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { launcher.window?.setBackgroundBlurRadius((progress * 90f).toInt()) }
+        }
     }
 
     private fun resetToClosed() {
         isOpen = false
         isAppLibraryOpen = false
+        clearBackdrop()
         listOfNotNull(panelContainer, panelViewRef?.get()).distinct().forEach { panel ->
             cancelAnim()
             panel.visibility = View.GONE
@@ -400,6 +488,7 @@ class ChairliftAppLibraryTouchController(
                 if (!open) {
                     isOpen = false
                     isAppLibraryOpen = false
+                    clearBackdrop()
                     panel.visibility = View.GONE
                     panel.isClickable = false
                     panel.isFocusable = false
