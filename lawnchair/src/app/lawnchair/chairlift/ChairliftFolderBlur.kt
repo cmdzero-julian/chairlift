@@ -321,14 +321,31 @@ object ChairliftFolderBlur {
     @JvmStatic
     fun clearFullScreenBlur(context: Context, dragLayer: ViewGroup?) {
         sharedBackdropRef?.get()?.let { bg ->
+            if (dragLayer == null || bg.parent === dragLayer || bg.context === dragLayer.context) {
             bg.alpha = 0f
             bg.visibility = View.GONE
             (bg.parent as? ViewGroup)?.removeView(bg)
             dragLayer?.removeView(bg)
+                sharedBackdropRef = null
+            }  
         }
-        sharedBackdropRef = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching { findActivity(context)?.window?.setBackgroundBlurRadius(0) }
         }
+    }
+    @JvmStatic
+    fun resetForLauncher(activity: Activity) {
+        sharedBackdropRef?.get()?.let { bg ->
+            if (bg.context === activity) {
+                bg.alpha = 0f
+                bg.visibility = View.GONE
+                (bg.parent as? ViewGroup)?.removeView(bg)
+                sharedBackdropRef = null
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { activity.window?.setBackgroundBlurRadius(0) }
+        }
+        invalidateCache()
     }
 }
