@@ -296,6 +296,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     private KeyboardInsetAnimationCallback mKeyboardInsetAnimationCallback;
 
     private @NonNull GradientDrawable mBackground;
+    private android.animation.ValueAnimator mChairliftBlurAnim;
 
     PreferenceManager2 preferenceManager2;
 
@@ -391,6 +392,42 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                         mContent.getCurrentPage() - 1));
             }
         }
+        applyAdaptiveFolderTextColor();
+    }
+
+    private void applyAdaptiveFolderTextColor() {
+        int bgColor = LawnchairUtilsKt.resolveFolderBackgroundColor(getContext());
+        boolean isDarkFolder = ColorUtils.calculateLuminance(bgColor) < 0.5;
+        int textColor = isDarkFolder ? android.graphics.Color.WHITE : 0xFF1C1C1E;
+        int hintColor = isDarkFolder ? 0xB3FFFFFF : 0x80000000;
+        if (mFolderName != null) {
+            mFolderName.setTextColor(textColor);
+            mFolderName.setHintTextColor(hintColor);
+        }
+        if (mContent != null) {
+            mContent.iterateOverItems((info, view) -> {
+                if (view instanceof BubbleTextView) {
+                    ((BubbleTextView) view).setTextColor(textColor);
+                }
+                return false;
+            });
+        }
+    }
+
+    private void animateChairliftBackgroundBlur(boolean open) {
+        if (mChairliftBlurAnim != null) {
+            mChairliftBlurAnim.cancel();
+            mChairliftBlurAnim = null;
+        }
+        final BaseDragLayer dragLayer = mActivityContext.getDragLayer();
+        mChairliftBlurAnim = android.animation.ValueAnimator.ofFloat(open ? 0f : 1f, open ? 1f : 0f);
+        mChairliftBlurAnim.setDuration(open ? 220L : 170L);
+        mChairliftBlurAnim.addUpdateListener(anim -> {
+            float p = (Float) anim.getAnimatedValue();
+            app.lawnchair.chairlift.ChairliftFolderBlur.setFullScreenBlur(
+                    getContext(), dragLayer, Folder.this, p);
+        });
+        mChairliftBlurAnim.start();
     }
 
     /**
@@ -849,6 +886,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         closeOpenFolder(openFolder);
 
         mContent.bindItems(items);
+        applyAdaptiveFolderTextColor();
         mContent.setCanAnnouncePageDescriptionForFolder(true);
         centerAboutIcon();
         mItemsInvalidated = true;
@@ -861,6 +899,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         // There was a one-off crash where the folder had a parent already.
         if (getParent() == null) {
             dragLayer.addView(this);
+            animateChairliftBackgroundBlur(true);
             mActivityContext.getDragController().addDropTarget(this);
         } else {
             if (FeatureFlags.IS_STUDIO_BUILD) {
@@ -1092,6 +1131,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         });
         addAnimationStartListeners(animatorSet);
         animatorSet.start();
+        animateChairliftBackgroundBlur(false);
     }
 
     @Override
@@ -1107,6 +1147,12 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     private void closeComplete(boolean wasAnimated) {
+        if (mChairliftBlurAnim != null) {
+            mChairliftBlurAnim.cancel();
+            mChairliftBlurAnim = null;
+        }
+        app.lawnchair.chairlift.ChairliftFolderBlur.clearFullScreenBlur(
+                getContext(), mActivityContext.getDragLayer());
         mIsOpen = false;
 
         // TODO: Clear all active animations.
