@@ -131,7 +131,10 @@ object ChairliftSpotlightOverlay {
         container.scaleX = scale
         container.scaleY = scale
         container.alpha = progress
-        container.setBackgroundColor(android.graphics.Color.argb((progress * 66f).toInt().coerceIn(0, 66), 0, 0, 0))
+      container.setBackgroundColor(AndroidColor.TRANSPARENT)
+        activeLauncher?.get()?.let { l ->
+            ChairliftFolderBlur.setFullScreenBlur(l, l.dragLayer, container, progress)
+        }  
     }
 
     @Volatile
@@ -242,6 +245,9 @@ object ChairliftSpotlightOverlay {
                         container.scaleY = 1f
                         container.alpha = 1f
         container.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        activeLauncher?.get()?.let { l ->
+                            ChairliftFolderBlur.clearFullScreenBlur(l, l.dragLayer)
+                        }
                         resultsRect = null
                         activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
                     }
@@ -268,6 +274,9 @@ object ChairliftSpotlightOverlay {
         container.scaleY = 1f
         container.alpha = 1f
         container.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        activeLauncher?.get()?.let { l ->
+            ChairliftFolderBlur.clearFullScreenBlur(l, l.dragLayer)
+        }
         (container.parent as? ViewGroup)?.removeView(container); activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
     }
 
