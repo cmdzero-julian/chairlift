@@ -17,6 +17,7 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
@@ -47,8 +48,64 @@ class ChairliftAppLibraryTouchController(
         private var panelViewRef: WeakReference<View>? = null
         @Volatile private var activeController: WeakReference<ChairliftAppLibraryTouchController>? = null
         @Volatile private var backdropViewRef: WeakReference<ImageView>? = null
-        fun forceClose(launcher: LawnchairLauncher) { backdropViewRef?.get()?.let { bg -> bg.alpha = 0f; bg.visibility = View.GONE; (bg.parent as? ViewGroup)?.removeView(bg); launcher.dragLayer?.removeView(bg) }; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { runCatching { launcher.window?.setBackgroundBlurRadius(0) } }; activeController?.get()?.resetToClosed(); panelViewRef?.get()?.let { panel -> panel.visibility = View.GONE; panel.isClickable = false; panel.isFocusable = false; (panel.parent as? ViewGroup)?.removeView(panel); launcher.dragLayer?.removeView(panel) }; isOpenFlag = false; launcher.workspace?.visibility = View.VISIBLE; launcher.workspace?.translationX = 0f; launcher.hotseat?.visibility = View.VISIBLE; launcher.hotseat?.translationX = 0f }
-        
+       fun forceClose(launcher: LawnchairLauncher) {
+            val active = activeController?.get()
+            if (active != null && active.launcher !== launcher) return
+            backdropViewRef?.get()?.let { bg ->
+                if (bg.context === launcher) {
+                    bg.alpha = 0f
+                    bg.visibility = View.GONE
+                    (bg.parent as? ViewGroup)?.removeView(bg)
+                    launcher.dragLayer?.removeView(bg)
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { launcher.window?.setBackgroundBlurRadius(0) }
+            }
+            active?.resetToClosed()
+            panelViewRef?.get()?.let { panel ->
+                if (panel.context === launcher) {
+                    panel.visibility = View.GONE
+                    panel.isClickable = false
+                    panel.isFocusable = false
+                    (panel.parent as? ViewGroup)?.removeView(panel)
+                    launcher.dragLayer?.removeView(panel)
+                }
+            }
+            isOpenFlag = false
+            launcher.workspace?.visibility = View.VISIBLE
+            launcher.workspace?.translationX = 0f
+            launcher.hotseat?.visibility = View.VISIBLE
+            launcher.hotseat?.translationX = 0f
+        }
+
+        fun onLauncherDestroyed(launcher: LawnchairLauncher) {
+            val active = activeController?.get()
+            if (active != null && active.launcher === launcher) {
+                active.dispose()
+                activeController = null
+                isOpenFlag = false
+            }
+            backdropViewRef?.get()?.let { bg ->
+                if (bg.context === launcher) {
+                    bg.alpha = 0f
+                    bg.visibility = View.GONE
+                    (bg.parent as? ViewGroup)?.removeView(bg)
+                    backdropViewRef = null
+                }
+            }
+            panelViewRef?.get()?.let { panel ->
+                if (panel.context === launcher) {
+                    panel.visibility = View.GONE
+                    (panel.parent as? ViewGroup)?.removeView(panel)
+                    panelViewRef = null
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { launcher.window?.setBackgroundBlurRadius(0) }
+            }
+        }
+ 
         var isAppLibraryOpen: Boolean
             get() = isOpenFlag && panelViewRef?.get()?.visibility == View.VISIBLE
             set(value) {
@@ -90,8 +147,28 @@ class ChairliftAppLibraryTouchController(
                 isOpenFlag = false
             }
         }
+        backdropViewRef?.get()?.let { stale ->
+            if (stale.context !== launcher) {
+                (stale.parent as? ViewGroup)?.removeView(stale)
+                backdropViewRef = null
+            }
+        }
         activeController = WeakReference(this)
         runCatching { launcher.appsView?.appsStore?.addUpdateListener(appsUpdateListener) }
+    }
+
+    private fun dispose() {
+        cancelAnim()
+        recycleVelocityTracker()
+        runCatching { launcher.appsView?.appsStore?.removeUpdateListener(appsUpdateListener) }
+        clearBackdrop()
+        panelContainer?.let { panel ->
+            panel.visibility = View.GONE
+            (panel.parent as? ViewGroup)?.removeView(panel)
+        }
+        panelContainer = null
+        backdropView = null
+        isOpen = false
     }
     
     private fun ensurePanel(): FrameLayout {
@@ -143,6 +220,7 @@ class ChairliftAppLibraryTouchController(
         }
 
         val composeView = ComposeView(launcher).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(launcher))
             setViewTreeLifecycleOwner(launcher)
             setViewTreeSavedStateRegistryOwner(launcher)
             setContent {
