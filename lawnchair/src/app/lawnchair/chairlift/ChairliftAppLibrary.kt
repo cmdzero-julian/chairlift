@@ -67,6 +67,7 @@ import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.preferences2.preferenceManager2
+import app.lawnchair.ui.theme.isSelectedThemeDark
 import app.lawnchair.util.categorizeAppsWithSystemAndGoogle
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.CellLayout
@@ -123,7 +124,9 @@ fun ChairliftAppLibrary(
     }
 
     val columns = if (style.isUnfolded) style.columnsUnfolded else style.columnsFolded
-    val baseColor = prefs2.hotseatBackgroundColor.firstCached().colorPreferenceEntry.lightColor(context)
+    val isDark = isSelectedThemeDark
+    val colorEntry = prefs2.hotseatBackgroundColor.firstCached().colorPreferenceEntry
+    val baseColor = if (isDark) colorEntry.darkColor(context) else colorEntry.lightColor(context)
     val alphaValue = (prefs.hotseatBGAlpha.get().coerceIn(0, 100) * 255) / 100
     val dockCornerRadius = prefs2.hotseatBackgroundCornerRadius.firstCached().dp
     val cardColor = Color(android.graphics.Color.argb(alphaValue, android.graphics.Color.red(baseColor), android.graphics.Color.green(baseColor), android.graphics.Color.blue(baseColor)))
