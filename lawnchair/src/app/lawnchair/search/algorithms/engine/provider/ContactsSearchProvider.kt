@@ -3,6 +3,7 @@ package app.lawnchair.search.algorithms.engine.provider
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.provider.ContactsContract
 import android.util.Log
 import app.lawnchair.preferences.PreferenceManager
@@ -17,9 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 object ContactsSearchProvider : SearchProvider, SearchPermission {
     override val id: String = "contacts"
@@ -38,8 +36,6 @@ object ContactsSearchProvider : SearchProvider, SearchPermission {
         }
 
         val maxResults = prefs2.maxPeopleResultCount.firstCached()
-
-        // Call the newly encapsulated, private function.
         val contactInfoList = findContactsByName(context, query, maxResults)
 
         val searchResults = contactInfoList.map { contactInfo ->
@@ -54,79 +50,67 @@ object ContactsSearchProvider : SearchProvider, SearchPermission {
 
     private suspend fun findContactsByName(context: Context, query: String, max: Int): List<ContactInfo> {
         try {
-            if (query.isEmpty() || query.isBlank() || max <= 0) return emptyList()
+            val trimmed = query.trim()
+            if (trimmed.isEmpty() || max <= 0) return emptyList()
             val exceptionHandler = CoroutineExceptionHandler { _, e ->
                 Log.e("ContactSearch", "Something went wrong ", e)
             }
             return withContext(Dispatchers.IO + exceptionHandler) {
-                val contactMap = HashMap<String, ContactInfo>()
-
+                val results = ArrayList<ContactInfo>()
+                val filterUri = Uri.withAppendedPath(
+                    ContactsContract.Contacts.CONTENT_FILTER_URI,
+                    Uri.encode(trimmed),
+                )
                 val projection = arrayOf(
-                    ContactsContract.Data._ID,
-                    ContactsContract.Data.CONTACT_ID,
-                    ContactsContract.Data.DISPLAY_NAME,
-                    ContactsContract.Data.DATA1,
-                    ContactsContract.Data.DATA3,
-                    ContactsContract.Data.DATA5,
-                    ContactsContract.Data.MIMETYPE,
-                    ContactsContract.Data.PHOTO_URI,
+                    ContactsContract.Contacts._ID,
+                    ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
+                    ContactsContract.Contacts.PHOTO_THUMBNAIL_URI,
+                    ContactsContract.Contacts.PHOTO_URI,
+                    ContactsContract.Contacts.HAS_PHONE_NUMBER,
                 )
 
-                val selection = ContactsContract.Data.DISPLAY_NAME + " LIKE ?"
-                val selectionArgs = arrayOf("%$query%")
-
                 context.contentResolver.query(
-                    ContactsContract.Data.CONTENT_URI,
+                    filterUri,
                     projection,
-                    selection,
-                    selectionArgs,
                     null,
-                )?.use {
-                    while (it.moveToNext() && contactMap.size < max) {
-                        val contactIdIndex = it.getColumnIndex(ContactsContract.Data.CONTACT_ID)
-                        val displayNameIndex = it.getColumnIndex(ContactsContract.Data.DISPLAY_NAME)
-                        val data1Index = it.getColumnIndex(ContactsContract.Data.DATA1)
-                        val data3Index = it.getColumnIndex(ContactsContract.Data.DATA3)
-                        val data5Index = it.getColumnIndex(ContactsContract.Data.DATA5)
-                        val mimeTypeIndex = it.getColumnIndex(ContactsContract.Data.MIMETYPE)
-                        val photoUriIndex = it.getColumnIndex(ContactsContract.Data.PHOTO_URI)
-                        val contactId = it.getString(contactIdIndex)
-                        val displayName = it.getString(displayNameIndex)
-                        val data1 = it.getString(data1Index)
-                        val data3 = it.getString(data3Index)
-                        val data5 = it.getString(data5Index)
-                        val mimeType = it.getString(mimeTypeIndex)
-                        val photoUri = it.getString(photoUriIndex)
-                        val phoneNumber = data3 ?: data5 ?: data1
-                        val key = contactId ?: phoneNumber
-                        val imageUri = photoUri ?: ""
-                        val pkg = contactId + displayName + phoneNumber
-                        if (key != null && !EXCLUDED_MIME_TYPES.contains(mimeType)) {
-                            contactMap[key] = ContactInfo(
-                                contactId,
-                                displayName,
-                                phoneNumber,
-                                imageUri,
-                                pkg,
-                            )
-                        } else {
-                            if (contactMap.containsKey(contactId)) {
-                                val existingContact = contactMap[contactId]
-                                val jsonArray = buildJsonArray {
-                                    add(
-                                        buildJsonObject {
-                                            put(CONTACT_ACCOUNT_ID, key)
-                                            put(CONTACT_ACCOUNT_TITLE, data5)
-                                            put(CONTACT_ACCOUNT_MIME, mimeType)
-                                        },
-                                    )
-                                }
-                                existingContact?.packages = jsonArray.toString()
+                    null,
+                    ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " ASC",
+                )?.use { cursor ->
+                    val idIdx = cursor.getColumnIndex(ContactsContract.Contacts._ID)
+                    val nameIdx = cursor.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
+                    val thumbIdx = cursor.getColumnIndex(ContactsContract.Contacts.PHOTO_THUMBNAIL_URI)
+                    val photoIdx = cursor.getColumnIndex(ContactsContract.Contacts.PHOTO_URI)
+                    val hasPhoneIdx = cursor.getColumnIndex(ContactsContract.Contacts.HAS_PHONE_NUMBER)
+
+                    while (cursor.moveToNext() && results.size < max) {
+                        runCatching {
+                            val contactId = if (idIdx >= 0) cursor.getString(idIdx) else null
+                            val displayName = if (nameIdx >= 0) cursor.getString(nameIdx) else null
+                            if (contactId.isNullOrBlank() || displayName.isNullOrBlank()) return@runCatching
+
+                            val photoUri = (if (thumbIdx >= 0) cursor.getString(thumbIdx) else null)
+                                ?: (if (photoIdx >= 0) cursor.getString(photoIdx) else null)
+                                ?: ""
+                            val hasPhone = hasPhoneIdx >= 0 && cursor.getInt(hasPhoneIdx) > 0
+                            val phoneNumber = if (hasPhone) {
+                                lookupPrimaryPhone(context, contactId)
+                            } else {
+                                ""
                             }
+
+                            results.add(
+                                ContactInfo(
+                                    contactId = contactId,
+                                    name = displayName,
+                                    number = phoneNumber,
+                                    uri = photoUri,
+                                    packages = "",
+                                ),
+                            )
                         }
                     }
                 }
-                contactMap.values.toList()
+                results
             }
         } catch (e: Exception) {
             Log.e("ContactSearch", "Something went wrong ", e)
@@ -134,17 +118,18 @@ object ContactsSearchProvider : SearchProvider, SearchPermission {
         }
     }
 
-    private const val CONTACT_ACCOUNT_ID = "contact.id"
-    private const val CONTACT_ACCOUNT_MIME = "contact.mime"
-    private const val CONTACT_ACCOUNT_TITLE = "contact.title"
-
-    private val EXCLUDED_MIME_TYPES = arrayOf(
-        "vnd.android.cursor.item/name",
-        "vnd.android.cursor.item/nickname",
-        "vnd.android.cursor.item/note",
-        "vnd.android.cursor.item/photo",
-        "vnd.com.google.cursor.item/contact_misc",
-        "vnd.android.cursor.item/identity",
-        "vnd.android.cursor.item/website",
-    )
+    private fun lookupPrimaryPhone(context: Context, contactId: String): String {
+        return runCatching {
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                ContactsContract.CommonDataKinds.Phone.CONTACT_ID + " = ?",
+                arrayOf(contactId),
+                null,
+            )?.use { c ->
+                val numIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                if (c.moveToFirst() && numIdx >= 0) c.getString(numIdx).orEmpty() else ""
+            }.orEmpty()
+        }.getOrDefault("")
+    }
 }
