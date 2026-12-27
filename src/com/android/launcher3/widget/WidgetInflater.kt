@@ -186,6 +186,41 @@ constructor(
         if (item.restoreStatus == LauncherAppWidgetInfo.RESTORE_COMPLETED) {
             // Verify that we own the widget
             if (appWidgetInfo == null) {
+                val fallbackProvider = widgetHelper.findProvider(item.providerName, item.user)
+                if (fallbackProvider != null) {
+                    fallbackProvider.spanX = item.spanX
+                    fallbackProvider.spanY = item.spanY
+                    val newId = runCatching {
+                        LauncherWidgetHolder.newInstance(context).let { holder ->
+                            val id = holder.allocateAppWidgetId()
+                            holder.destroy()
+                            id
+                        }
+                    }.getOrDefault(-1)
+                    if (newId > 0) {
+                        item.appWidgetId = newId
+                        val pendingInfo = PendingAddWidgetInfo(fallbackProvider, item.sourceContainer)
+                        pendingInfo.spanX = item.spanX
+                        pendingInfo.spanY = item.spanY
+                        pendingInfo.minSpanX = item.minSpanX
+                        pendingInfo.minSpanY = item.minSpanY
+                        val options = pendingInfo.getDefaultSizeOptions(context)
+                        val bound = widgetHelper.bindAppWidgetIdIfAllowed(newId, fallbackProvider, options)
+                        if (bound && fallbackProvider.configure == null) {
+                            item.minSpanX = fallbackProvider.minSpanX
+                            item.minSpanY = fallbackProvider.minSpanY
+                            return InflationResult(TYPE_REAL, isUpdate = true, widgetInfo = fallbackProvider)
+                        }
+                        item.restoreStatus = if (bound) {
+                            LauncherAppWidgetInfo.FLAG_UI_NOT_READY
+                        } else {
+                            LauncherAppWidgetInfo.FLAG_ID_NOT_VALID or LauncherAppWidgetInfo.FLAG_ID_ALLOCATED
+                        }
+                        return InflationResult(TYPE_PENDING, isUpdate = true, widgetInfo = fallbackProvider)
+                    }
+                    item.restoreStatus = LauncherAppWidgetInfo.FLAG_ID_NOT_VALID
+                    return InflationResult(TYPE_PENDING, isUpdate = true, widgetInfo = fallbackProvider)
+                }
                 FileLog.e(Launcher.TAG, "Removing invalid widget: id=" + item.appWidgetId)
                 return InflationResult(TYPE_DELETE, reason = removalReason)
             }
