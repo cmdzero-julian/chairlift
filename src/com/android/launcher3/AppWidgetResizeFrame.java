@@ -364,6 +364,31 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
             }
         }
 
+        int stackCount = app.lawnchair.chairlift.ChairliftWidgetStack.getStackCount(
+                getContext(), mWidgetView.getAppWidgetId());
+        android.widget.TextView stackBtn = new android.widget.TextView(getContext());
+        stackBtn.setText(stackCount > 1 ? "Edit Stack (" + stackCount + ")" : "Stack Widget");
+        stackBtn.setTextColor(android.graphics.Color.WHITE);
+        stackBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+        stackBtn.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        int padH = (int) (12 * getResources().getDisplayMetrics().density);
+        int padV = (int) (6 * getResources().getDisplayMetrics().density);
+        stackBtn.setPadding(padH, padV, padH, padV);
+        android.graphics.drawable.GradientDrawable pillBg = new android.graphics.drawable.GradientDrawable();
+        pillBg.setColor(0xDD1C1C1E);
+        pillBg.setCornerRadius(20 * getResources().getDisplayMetrics().density);
+        stackBtn.setBackground(pillBg);
+        android.widget.FrameLayout.LayoutParams stackLp = new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+        stackLp.bottomMargin = (int) (6 * getResources().getDisplayMetrics().density);
+        stackBtn.setOnClickListener(view -> {
+            close(true);
+            app.lawnchair.chairlift.ChairliftWidgetStack.openStackEditor(mLauncher, mWidgetView);
+        });
+        addView(stackBtn, stackLp);
+
         if (FeatureFlags.ENABLE_WIDGET_TRANSITION_FOR_RESIZING.get()) {
             mWidgetView.setCellChildViewPreLayoutListener(mCellChildViewPreLayoutListener);
             mWidgetViewOldRect.set(mWidgetView.getLeft(), mWidgetView.getTop(),
@@ -639,6 +664,31 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
      */
     private void getSnappedRectRelativeToDragLayer(@NonNull Rect out) {
         float scale = mWidgetView.getScaleToFit();
+        int stackCount = app.lawnchair.chairlift.ChairliftWidgetStack.getStackCount(
+                getContext(), mWidgetView.getAppWidgetId());
+        android.widget.TextView stackBtn = new android.widget.TextView(getContext());
+        stackBtn.setText(stackCount > 1 ? "Edit Stack (" + stackCount + ")" : "Stack Widget");
+        stackBtn.setTextColor(android.graphics.Color.WHITE);
+        stackBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+        stackBtn.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        int padH = (int) (12 * getResources().getDisplayMetrics().density);
+        int padV = (int) (6 * getResources().getDisplayMetrics().density);
+        stackBtn.setPadding(padH, padV, padH, padV);
+        android.graphics.drawable.GradientDrawable pillBg = new android.graphics.drawable.GradientDrawable();
+        pillBg.setColor(0xDD1C1C1E);
+        pillBg.setCornerRadius(20 * getResources().getDisplayMetrics().density);
+        stackBtn.setBackground(pillBg);
+        android.widget.FrameLayout.LayoutParams stackLp = new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+        stackLp.bottomMargin = (int) (6 * getResources().getDisplayMetrics().density);
+        stackBtn.setOnClickListener(view -> {
+            close(true);
+            app.lawnchair.chairlift.ChairliftWidgetStack.openStackEditor(mLauncher, mWidgetView);
+        });
+        addView(stackBtn, stackLp);
+
         if (FeatureFlags.ENABLE_WIDGET_TRANSITION_FOR_RESIZING.get()) {
             getViewRectRelativeToDragLayer(out);
         } else {
@@ -832,6 +882,31 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
 
     @Override
     protected void handleClose(boolean animate) {
+        int stackCount = app.lawnchair.chairlift.ChairliftWidgetStack.getStackCount(
+                getContext(), mWidgetView.getAppWidgetId());
+        android.widget.TextView stackBtn = new android.widget.TextView(getContext());
+        stackBtn.setText(stackCount > 1 ? "Edit Stack (" + stackCount + ")" : "Stack Widget");
+        stackBtn.setTextColor(android.graphics.Color.WHITE);
+        stackBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+        stackBtn.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        int padH = (int) (12 * getResources().getDisplayMetrics().density);
+        int padV = (int) (6 * getResources().getDisplayMetrics().density);
+        stackBtn.setPadding(padH, padV, padH, padV);
+        android.graphics.drawable.GradientDrawable pillBg = new android.graphics.drawable.GradientDrawable();
+        pillBg.setColor(0xDD1C1C1E);
+        pillBg.setCornerRadius(20 * getResources().getDisplayMetrics().density);
+        stackBtn.setBackground(pillBg);
+        android.widget.FrameLayout.LayoutParams stackLp = new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+        stackLp.bottomMargin = (int) (6 * getResources().getDisplayMetrics().density);
+        stackBtn.setOnClickListener(view -> {
+            close(true);
+            app.lawnchair.chairlift.ChairliftWidgetStack.openStackEditor(mLauncher, mWidgetView);
+        });
+        addView(stackBtn, stackLp);
+
         if (FeatureFlags.ENABLE_WIDGET_TRANSITION_FOR_RESIZING.get()) {
             mWidgetView.clearCellChildViewPreLayoutListener();
             mWidgetView.setLayoutTransition(null);
