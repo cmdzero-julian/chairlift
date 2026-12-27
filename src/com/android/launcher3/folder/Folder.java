@@ -397,7 +397,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     private void applyAdaptiveFolderTextColor() {
         int bgColor = LawnchairUtilsKt.resolveFolderBackgroundColor(getContext());
-        boolean isDarkFolder = ColorUtils.calculateLuminance(bgColor) < 0.5;
+        double luma = (0.299 * android.graphics.Color.red(bgColor))
+                + (0.587 * android.graphics.Color.green(bgColor))
+                + (0.114 * android.graphics.Color.blue(bgColor));
+        boolean isDarkFolder = luma < 140.0;
         int textColor = isDarkFolder ? android.graphics.Color.WHITE : 0xFF1C1C1E;
         int hintColor = isDarkFolder ? 0xB3FFFFFF : 0x80000000;
         if (mFolderName != null) {
@@ -406,8 +409,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         }
         if (mContent != null) {
             mContent.iterateOverItems((info, view) -> {
-                if (view instanceof BubbleTextView) {
-                    ((BubbleTextView) view).setTextColor(textColor);
+                if (view instanceof com.android.launcher3.BubbleTextView) {
+                    ((com.android.launcher3.BubbleTextView) view).setTextColor(textColor);
                 }
                 return false;
             });
