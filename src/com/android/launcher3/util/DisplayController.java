@@ -738,13 +738,20 @@ public class DisplayController implements DesktopVisibilityListener {
         public float getStableDensityScaleFactor() {
             return mStableDensityScaleFactor;
         }
-
+        public boolean isFoldable() {
+            return mIsFoldable;
+        }
+        
         public @DeviceType int getDeviceType() {
             if (mIsDesktopFormFactor) {
                 logDeviceType("Device has desktop profile (Desktop)");
                 return TYPE_DESKTOP;
             }
-
+            if (mIsFoldable) {
+                logDeviceType("Device is Foldable (Hinge Detected)");
+                return TYPE_MULTI_DISPLAY;
+            }
+            
             int flagPhone = 1 << 0;
             int flagTablet = 1 << 1;
 
