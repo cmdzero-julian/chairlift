@@ -19,6 +19,10 @@ object ChairliftFolderBlur {
     private var cachedHeight: Int = 0
     private var cachedRadius: Int = -1
     private var lastAttemptTimeMs: Long = 0L
+    private var cachedLibraryBitmap: Bitmap? = null
+    private var cachedLibraryWidth: Int = 0
+    private var cachedLibraryHeight: Int = 0
+    private var lastLibraryAttemptTimeMs: Long = 0L
 
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val tempLoc = IntArray(2)
@@ -30,6 +34,9 @@ object ChairliftFolderBlur {
     fun invalidateCache() {
         cachedBitmap = null
         cachedRadius = -1
+        cachedLibraryBitmap = null
+        cachedLibraryWidth = 0
+        cachedLibraryHeight = 0
     }
 
     @JvmStatic
@@ -157,5 +164,75 @@ object ChairliftFolderBlur {
         tempPath.reset()
         tempPath.addRoundRect(0f, 0f, w, h, cornerRadius, cornerRadius, Path.Direction.CW)
         drawBlurredBackdrop(canvas, hostView, tempPath, 0f, 0f, w, h)
+    }
+
+    @JvmStatic
+    fun getAppLibraryBlurredWallpaper(
+        context: Context,
+        screenW: Int,
+        screenH: Int,
+    ): Bitmap? {
+        if (screenW <= 0 || screenH <= 0) return null
+        val existing = cachedLibraryBitmap
+        if (existing != null && !existing.isRecycled &&
+            cachedLibraryWidth == screenW && cachedLibraryHeight == screenH
+        ) {
+            return existing
+        }
+        val now = System.currentTimeMillis()
+        if (existing == null && cachedLibraryWidth == screenW && cachedLibraryHeight == screenH &&
+            now - lastLibraryAttemptTimeMs < 3000L
+        ) {
+            return null
+        }
+        lastLibraryAttemptTimeMs = now
+        cachedLibraryWidth = screenW
+        cachedLibraryHeight = screenH
+
+        val wallpaperDrawable = runCatching {
+            WallpaperManager.getInstance(context).drawable
+        }.getOrNull() ?: return null
+
+        val targetW = (screenW / 3).coerceAtLeast(1)
+        val targetH = (screenH / 3).coerceAtLeast(1)
+        val base = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+        val c = Canvas(base)
+
+        val dw = wallpaperDrawable.intrinsicWidth
+        val dh = wallpaperDrawable.intrinsicHeight
+        if (dw > 0 && dh > 0) {
+            val scale = maxOf(targetW.toFloat() / dw, targetH.toFloat() / dh)
+            val scaledW = (dw * scale).roundToInt()
+            val scaledH = (dh * scale).roundToInt()
+            val left = (targetW - scaledW) / 2
+            val top = (targetH - scaledH) / 2
+            wallpaperDrawable.setBounds(left, top, left + scaledW, top + scaledH)
+        } else {
+            wallpaperDrawable.setBounds(0, 0, targetW, targetH)
+        }
+        wallpaperDrawable.draw(c)
+
+        val blurred = runCatching {
+            HokoBlur.with(context)
+                .forceCopy(true)
+                .scheme(HokoBlur.SCHEME_NATIVE)
+                .sampleFactor(4f)
+                .radius(25)
+                .blur(base)
+        }.getOrElse {
+            runCatching {
+                HokoBlur.with(context)
+                    .forceCopy(true)
+                    .scheme(HokoBlur.SCHEME_JAVA)
+                    .sampleFactor(4f)
+                    .radius(25)
+                    .blur(base)
+            }.getOrNull()
+        }
+        if (blurred != null && blurred !== base) {
+            base.recycle()
+        }
+        cachedLibraryBitmap = blurred
+        return blurred
     }
 }
