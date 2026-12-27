@@ -702,6 +702,12 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         mFolderName.removeOnFocusChangeListener(this);
+        if (mChairliftBlurAnim != null) {
+            mChairliftBlurAnim.cancel();
+            mChairliftBlurAnim = null;
+        }
+        app.lawnchair.chairlift.ChairliftFolderBlur.clearFullScreenBlur(
+                getContext(), mActivityContext != null ? mActivityContext.getDragLayer() : null);
     }
 
     @Override
