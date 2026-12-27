@@ -165,7 +165,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
         lastNightMode = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
-
+            nudgeWidgetsOnNightModeChange(lastNightMode)
         prefs.launcherTheme.subscribeChanges(this, ::updateTheme)
         prefs.feedProvider.subscribeChanges(this, defaultOverlay::reconnect)
         preferenceManager2.enableFeed.get().distinctUntilChanged().onEach { enable ->
@@ -311,6 +311,29 @@ class LawnchairLauncher : QuickstepLauncher() {
         } else {
             sRestartFlags = sRestartFlags or FLAG_RESTART
         }
+    }
+
+    private fun nudgeWidgetsOnNightModeChange(currentNightMode: Int) {
+        val sp = getSharedPreferences("chairlift_runtime_state", MODE_PRIVATE)
+        val prevNightMode = sp.getInt("last_widget_night_mode", -1)
+        if (prevNightMode == currentNightMode) return
+        sp.edit().putInt("last_widget_night_mode", currentNightMode).apply()
+        if (prevNightMode == -1) return
+        dragLayer?.postDelayed({
+            try {
+                val awm = android.appwidget.AppWidgetManager.getInstance(this)
+                val ids = appWidgetHolder.appWidgetIds
+                for (id in ids) {
+                    try {
+                        val opts = android.os.Bundle(awm.getAppWidgetOptions(id))
+                        opts.putInt("chairlift_night_mode", currentNightMode)
+                        awm.updateAppWidgetOptions(id, opts)
+                    } catch (_: Throwable) {
+                    }
+                }
+            } catch (_: Throwable) {
+            }
+        }, 600L)
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
