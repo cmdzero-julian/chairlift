@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -86,6 +87,7 @@ import androidx.dynamicanimation.animation.SpringForce
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.lawnchair.LawnchairLauncher
+import app.lawnchair.ui.theme.isSelectedThemeDark
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
@@ -258,10 +260,15 @@ object ChairliftSpotlightOverlay {
         }
     }
 
-    fun hide() {
+    fun hide(launcher: LawnchairLauncher? = null) {
+        if (launcher != null) {
+            val current = activeLauncher?.get()
+            if (current != null && current !== launcher) return
+        }
         openFlag = false
         resultsRect = null
         val container = overlayView?.get() ?: return
+        if (launcher != null && container.context !== launcher) return
         cancelAnim()
         hideKeyboard(container)
         container.clearFocus()
@@ -277,7 +284,30 @@ object ChairliftSpotlightOverlay {
         activeLauncher?.get()?.let { l ->
             ChairliftFolderBlur.clearFullScreenBlur(l, l.dragLayer)
         }
-        (container.parent as? ViewGroup)?.removeView(container); activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
+        (container.parent as? ViewGroup)?.removeView(container)
+        activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
+    }
+
+    fun onLauncherDestroyed(launcher: LawnchairLauncher) {
+        val existing = overlayView?.get()
+        val ownsOverlay = existing != null && existing.context === launcher
+        val ownsActive = activeLauncher?.get() === launcher
+        if (ownsOverlay || ownsActive) {
+            openFlag = false
+            resultsRect = null
+            cancelAnim()
+            if (existing != null && existing.context === launcher) {
+                hideKeyboard(existing)
+                existing.clearFocus()
+                existing.visibility = View.GONE
+                (existing.parent as? ViewGroup)?.removeView(existing)
+                overlayView = null
+            }
+            if (ownsActive) {
+                activeLauncher = null
+            }
+            ChairliftFolderBlur.clearFullScreenBlur(launcher, launcher.dragLayer)
+        }
     }
 
     fun dismiss(launcher: LawnchairLauncher) {
@@ -345,6 +375,7 @@ object ChairliftSpotlightOverlay {
 
         val composeView = ComposeView(launcher).apply {
             setBackgroundColor(AndroidColor.TRANSPARENT)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(launcher))
             setViewTreeLifecycleOwner(launcher)
             setViewTreeSavedStateRegistryOwner(launcher)
             setContent {
@@ -483,7 +514,7 @@ private fun ChairliftSpotlightContent(
         val measured = if (topPx > 0) with(density) { topPx.toDp() } else statusBarTop + 12.dp
         maxOf(measured, statusBarTop + 12.dp)
     }
-    val isDark = isSystemInDarkTheme()
+    val isDark = isSelectedThemeDark
     val cardAlpha = (opacityPercent / 100f).coerceIn(0.15f, 1f)
     val bubbleFill = (if (isDark) Color(0xFF1C1C1E) else Color.White).copy(alpha = cardAlpha)
     val bubbleBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
