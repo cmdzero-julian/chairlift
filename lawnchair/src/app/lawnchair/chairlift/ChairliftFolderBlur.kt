@@ -12,7 +12,15 @@ import android.view.View
 import app.lawnchair.preferences.PreferenceManager
 import com.hoko.blur.HokoBlur
 import kotlin.math.roundToInt
-
+import android.app.Activity
+import android.content.ContextWrapper
+import android.graphics.Color as AndroidColor
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.os.Build
+import android.view.ViewGroup
+import android.widget.ImageView
+import java.lang.ref.WeakReference
 object ChairliftFolderBlur {
     private var cachedBitmap: Bitmap? = null
     private var cachedWidth: Int = 0
@@ -23,7 +31,8 @@ object ChairliftFolderBlur {
     private var cachedLibraryWidth: Int = 0
     private var cachedLibraryHeight: Int = 0
     private var lastLibraryAttemptTimeMs: Long = 0L
-
+    private var sharedBackdropRef: WeakReference<ImageView>? = null
+    
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val tempLoc = IntArray(2)
     private val tempSrc = Rect()
@@ -234,5 +243,92 @@ object ChairliftFolderBlur {
         }
         cachedLibraryBitmap = blurred
         return blurred
+    }
+
+    private fun findActivity(context: Context): Activity? {
+        var ctx: Context? = context
+        while (ctx is ContextWrapper) {
+            if (ctx is Activity) return ctx
+            ctx = ctx.baseContext
+        }
+        return ctx as? Activity
+    }
+
+    @JvmStatic
+    fun setFullScreenBlur(
+        context: Context,
+        dragLayer: ViewGroup?,
+        targetView: View?,
+        progress: Float,
+    ) {
+        val p = progress.coerceIn(0f, 1f)
+        val activity = findActivity(context)
+        if (dragLayer != null) {
+            if (p > 0.005f) {
+                val dm = context.resources.displayMetrics
+                val blurred = getAppLibraryBlurredWallpaper(context, dm.widthPixels, dm.heightPixels)
+                val existing = sharedBackdropRef?.get()
+                val view = if (existing != null && existing.context === dragLayer.context) {
+                    existing
+                } else {
+                    (existing?.parent as? ViewGroup)?.removeView(existing)
+                    ImageView(dragLayer.context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        isClickable = false
+                        isFocusable = false
+                        alpha = 0f
+                        visibility = View.GONE
+                    }
+                }
+                if (blurred != null && !blurred.isRecycled) {
+                    view.setImageBitmap(blurred)
+                    view.colorFilter = PorterDuffColorFilter(AndroidColor.argb(105, 0, 0, 0), PorterDuff.Mode.SRC_OVER)
+                    view.setBackgroundColor(AndroidColor.TRANSPARENT)
+                } else {
+                    view.setImageDrawable(null)
+                    view.colorFilter = null
+                    view.setBackgroundColor(AndroidColor.argb(120, 0, 0, 0))
+                }
+                val lp = com.android.launcher3.views.BaseDragLayer.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ).apply { ignoreInsets = true }
+                val targetIdx = if (targetView != null) dragLayer.indexOfChild(targetView) else -1
+                if (view.parent == null) {
+                    if (targetIdx >= 0) dragLayer.addView(view, targetIdx, lp) else dragLayer.addView(view, lp)
+                } else if (view.parent !== dragLayer) {
+                    (view.parent as? ViewGroup)?.removeView(view)
+                    if (targetIdx >= 0) dragLayer.addView(view, targetIdx, lp) else dragLayer.addView(view, lp)
+                } else if (targetIdx >= 0 && dragLayer.indexOfChild(view) > targetIdx) {
+                    dragLayer.removeView(view)
+                    dragLayer.addView(view, targetIdx, lp)
+                }
+                view.visibility = View.VISIBLE
+                view.alpha = p
+                sharedBackdropRef = WeakReference(view)
+            } else {
+                sharedBackdropRef?.get()?.let { bg ->
+                    bg.alpha = 0f
+                    bg.visibility = View.GONE
+                }
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { activity?.window?.setBackgroundBlurRadius((p * 90f).toInt()) }
+        }
+    }
+
+    @JvmStatic
+    fun clearFullScreenBlur(context: Context, dragLayer: ViewGroup?) {
+        sharedBackdropRef?.get()?.let { bg ->
+            bg.alpha = 0f
+            bg.visibility = View.GONE
+            (bg.parent as? ViewGroup)?.removeView(bg)
+            dragLayer?.removeView(bg)
+        }
+        sharedBackdropRef = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { findActivity(context)?.window?.setBackgroundBlurRadius(0) }
+        }
     }
 }
