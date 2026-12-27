@@ -257,7 +257,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onNewIntent(intent: Intent?) {
-        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide(); app.lawnchair.chairlift.ChairliftAppLibraryTouchController.forceClose(this)
+        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide(this); app.lawnchair.chairlift.ChairliftAppLibraryTouchController.forceClose(this)
         if (intent != null && intent.action == LawnchairShortcutActivity.START_ACTION) {
             val handlerString = intent.getStringExtra(LawnchairShortcutActivity.EXTRA_HANDLER)
             val config = handlerString?.let { GestureHandlerConfig.fromString(it) }
@@ -531,21 +531,24 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onPause() {
-        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide()
+        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide(this)
         super.onPause()
     }
 
     override fun onStop() {
-        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide()
+        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide(this)
         super.onStop()
     }
 
     override fun onUserLeaveHint() {
-        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide()
+        app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide(this)
         super.onUserLeaveHint()
     }
 
     override fun onDestroy() {
+        app.lawnchair.chairlift.ChairliftSpotlightOverlay.onLauncherDestroyed(this)
+        app.lawnchair.chairlift.ChairliftAppLibraryTouchController.onLauncherDestroyed(this)
+        app.lawnchair.chairlift.ChairliftFolderBlur.resetForLauncher(this)
         super.onDestroy()
         // Only actually closes if required, safe to call if not enabled
         SmartspacerClient.close()
