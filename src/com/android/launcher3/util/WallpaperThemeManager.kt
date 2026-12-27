@@ -74,11 +74,16 @@ class WallpaperThemeManager(private val activity: Activity) :
     }
 
     fun recreateToUpdateTheme() {
+        if (activity is app.lawnchair.LawnchairLauncher) {
+            activity.requestCleanRestart()
+            return
+        }
         recreateToUpdateTheme = true
         activity.recreate()
     }
 
     override fun onColorsChanged() {
+        app.lawnchair.chairlift.ChairliftFolderBlur.invalidateCache()
         updateTheme()
     }
 
