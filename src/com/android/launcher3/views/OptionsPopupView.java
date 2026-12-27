@@ -260,6 +260,14 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
             Toast.makeText(launcher, message, Toast.LENGTH_SHORT).show();
             return false;
         }
+        Intent samsungWallpapers = launcher.getPackageManager()
+                .getLaunchIntentForPackage("com.samsung.android.app.dressroom");
+        if (samsungWallpapers != null) {
+            samsungWallpapers.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            if (launcher.startActivitySafely(v, samsungWallpapers, placeholderInfo(samsungWallpapers)) != null) {
+                return true;
+            }
+        }
         Intent intent = new Intent(Intent.ACTION_SET_WALLPAPER)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 .putExtra(EXTRA_WALLPAPER_OFFSET,
