@@ -156,12 +156,15 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     private lateinit var colorScheme: ColorScheme
     private var hasBackGesture = false
+    private var lastNightMode: Int = 0
+    private var isLauncherResumed: Boolean = false
 
     val gestureController by unsafeLazy { GestureController(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
+        lastNightMode = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
 
         prefs.launcherTheme.subscribeChanges(this, ::updateTheme)
         prefs.feedProvider.subscribeChanges(this, defaultOverlay::reconnect)
@@ -295,10 +298,30 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     fun updateTheme() {
         if (themeProvider.colorScheme != colorScheme) {
-            recreate()
+            requestCleanRestart()
         } else {
             mWallpaperThemeManager.updateTheme()
         }
+    }
+
+    fun requestCleanRestart() {
+        if (isLauncherResumed) {
+            sRestartFlags = 0
+            lawnchairApp.restart(false)
+        } else {
+            sRestartFlags = sRestartFlags or FLAG_RESTART
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        val newNightMode = newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        if (newNightMode != lastNightMode) {
+            lastNightMode = newNightMode
+            app.lawnchair.chairlift.ChairliftFolderBlur.invalidateCache()
+            requestCleanRestart()
+            return
+        }
+        super.onConfigurationChanged(newConfig)
     }
 
     override fun onStateBack() {
@@ -379,17 +402,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun showDefaultOptions(x: Float, y: Float) {
-        val showWallpaperCarousel = "+carousel" in preferenceManager2.launcherPopupOrder.firstCached()
-
-        if (showWallpaperCarousel) {
-            show<LawnchairLauncher>(
-                this,
-                getPopupTarget(x, y),
-                OptionsPopupView.getOptions(this),
-            )
-        } else {
-            super.showDefaultOptions(x, y)
-        }
+        super.showDefaultOptions(x, y)
     }
 
     private fun <T> show(
@@ -497,7 +510,9 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onResume() {
-        super.onResume(); if (!app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) { app.lawnchair.chairlift.ChairliftAppLibraryTouchController.forceClose(this); workspace?.visibility = android.view.View.VISIBLE; workspace?.translationX = 0f; hotseat?.visibility = android.view.View.VISIBLE; hotseat?.translationX = 0f }; if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
+        super.onResume()
+        isLauncherResumed = true
+        if (!app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) { app.lawnchair.chairlift.ChairliftAppLibraryTouchController.forceClose(this); workspace?.visibility = android.view.View.VISIBLE; workspace?.translationX = 0f; hotseat?.visibility = android.view.View.VISIBLE; hotseat?.translationX = 0f }; if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
         restartIfPending()
         refreshPredictionContainersFromModel()
 
@@ -531,6 +546,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onPause() {
+        isLauncherResumed = false
         app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide(this)
         super.onPause()
     }
@@ -564,7 +580,10 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     private fun restartIfPending() {
         when {
-            sRestartFlags and FLAG_RESTART != 0 -> lawnchairApp.restart(false)
+            sRestartFlags and FLAG_RESTART != 0 -> {
+                sRestartFlags = 0
+                lawnchairApp.restart(false)
+            }
 
             sRestartFlags and FLAG_RECREATE != 0 -> {
                 sRestartFlags = 0
