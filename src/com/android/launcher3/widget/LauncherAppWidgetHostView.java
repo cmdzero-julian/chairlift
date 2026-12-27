@@ -169,6 +169,7 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
         }
 
         super.updateAppWidget(remoteViews);
+        app.lawnchair.chairlift.ChairliftWidgetStack.onPrimaryWidgetUpdated(this);
 
         // The provider info or the views might have changed.
         checkIfAutoAdvance();
@@ -248,6 +249,9 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
+        if (app.lawnchair.chairlift.ChairliftWidgetStack.onInterceptTouchEvent(this, ev)) {
+            return true;
+        }
         if (ev.getAction() == MotionEvent.ACTION_DOWN) {
             BaseDragLayer<?> dragLayer = mActivityContext.getDragLayer();
             if (mIsScrollable) {
@@ -261,6 +265,9 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
 
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
+        if (app.lawnchair.chairlift.ChairliftWidgetStack.onTouchEvent(this, ev)) {
+            return true;
+        }
         mLongPressHelper.onTouchEvent(ev);
         // We want to keep receiving though events to be able to cancel long press on ACTION_UP
         return true;
@@ -269,8 +276,15 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        app.lawnchair.chairlift.ChairliftWidgetStack.attach(this);
         mIsAttachedToWindow = true;
         checkIfAutoAdvance();
+    }
+
+    @Override
+    protected void dispatchDraw(android.graphics.Canvas canvas) {
+        super.dispatchDraw(canvas);
+        app.lawnchair.chairlift.ChairliftWidgetStack.drawPageDots(this, canvas);
     }
 
     @Override
