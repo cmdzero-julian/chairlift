@@ -2669,7 +2669,7 @@ int n = Math.max(1, numShownHotseatIcons);
         @VisibleForTesting
         static DisplayOptionSpec createDefaultDisplayOptionSpec(DisplayController.Info info,
                 WindowBounds windowBounds, boolean isMultiDisplay, InvariantDeviceProfile inv) {
-            boolean isTwoPanels = info.isTablet(windowBounds) && isMultiDisplay;
+            boolean isTwoPanels = info.isTablet(windowBounds) && (isMultiDisplay || info.isFoldable());
             boolean isLandscape = windowBounds.isLandscape();
             return new DisplayOptionSpec(inv, isTwoPanels, isLandscape);
         }
