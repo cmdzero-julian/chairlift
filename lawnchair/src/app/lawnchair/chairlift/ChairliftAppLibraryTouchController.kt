@@ -342,6 +342,9 @@ class ChairliftAppLibraryTouchController(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching { launcher.window?.setBackgroundBlurRadius((progress * 90f).toInt()) }
         }
+        val wsScale = 1f - 0.04f * progress
+        launcher.workspace?.let { ws -> ws.scaleX = wsScale; ws.scaleY = wsScale }
+        launcher.hotseat?.let { hs -> hs.scaleX = wsScale; hs.scaleY = wsScale }
     }
 
     private fun resetToClosed() {
@@ -359,11 +362,11 @@ class ChairliftAppLibraryTouchController(
         }
         launcher.workspace?.let { ws ->
             ws.visibility = View.VISIBLE
-            ws.translationX = 0f
+            ws.translationX = 0f; ws.scaleX = 1f; ws.scaleY = 1f
         }
         launcher.hotseat?.let { hs ->
             hs.visibility = View.VISIBLE
-            hs.translationX = 0f
+            hs.translationX = 0f; hs.scaleX = 1f; hs.scaleY = 1f
         }
         tracking = false
         draggingPanel = false
@@ -545,8 +548,8 @@ class ChairliftAppLibraryTouchController(
         }
         val spring = SpringAnimation(FloatValueHolder(panel.translationX)).apply {
             spring = SpringForce(target).apply {
-                stiffness = 380f
-                dampingRatio = 0.84f
+                stiffness = 440f
+                dampingRatio = 0.90f
             }
             setStartVelocity(velocityX.coerceIn(-8000f, 8000f))
             setMinimumVisibleChange(1f)
@@ -575,11 +578,11 @@ class ChairliftAppLibraryTouchController(
                     (panel.parent as? ViewGroup)?.removeView(panel)
                     launcher.workspace?.let { ws ->
                         ws.visibility = View.VISIBLE
-                        ws.translationX = 0f
+                        ws.translationX = 0f; ws.scaleX = 1f; ws.scaleY = 1f
                     }
                     launcher.hotseat?.let { hs ->
                         hs.visibility = View.VISIBLE
-                        hs.translationX = 0f
+                        hs.translationX = 0f; hs.scaleX = 1f; hs.scaleY = 1f
                     }
                 } else {
                     panel.translationX = 0f
