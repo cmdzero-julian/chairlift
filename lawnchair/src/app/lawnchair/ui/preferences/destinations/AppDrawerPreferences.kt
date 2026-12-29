@@ -85,6 +85,10 @@ fun AppDrawerPreferences(
                     adapter = prefs.chairliftDisableSwipeUpDrawer.getAdapter(),
                     label = stringResource(id = R.string.chairlift_app_library_disable_swipe_up),
                 )
+                SwitchPreference(
+                    adapter = prefs.chairliftAppLibraryGroupFolders.getAdapter(),
+                    label = stringResource(id = R.string.chairlift_app_library_group_folders),
+                )
                 SliderPreference(
                     label = stringResource(id = R.string.chairlift_app_library_corner_radius),
                     adapter = prefs.chairliftAppLibraryCornerRadius.getAdapter(),
