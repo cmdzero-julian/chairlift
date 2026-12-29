@@ -107,6 +107,10 @@ fun ChairliftAppLibrary(
     val visibleApps = remember(apps, hiddenApps) {
         apps.filter { it.toComponentKey().toString() !in hiddenApps }
     }
+    val groupFolders = prefs.chairliftAppLibraryGroupFolders.getAdapter().state.value
+    val sortedApps = remember(visibleApps) {
+        visibleApps.sortedBy { it.title?.toString().orEmpty().lowercase() }
+    }
 
     val categories = remember(visibleApps, context) {
         categorizeChairliftApps(visibleApps, context)
@@ -159,8 +163,52 @@ fun ChairliftAppLibrary(
     val homeIconSize = with(LocalDensity.current) { dp.iconSizePx.toDp() }
 
     Box(modifier = modifier.fillMaxSize().background(Color.Transparent)) {
-        val activeCategory = expandedCategory
-        if (activeCategory != null) {
+        val activeCategory = if (groupFolders) expandedCategory else null
+        if (!groupFolders) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = if (style.isUnfolded) 28.dp else 16.dp, end = if (style.isUnfolded) 28.dp else 16.dp),
+            ) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(if (style.isUnfolded) 6 else 4),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        top = homeTopPadding,
+                        bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 36.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 20.dp else 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (style.isUnfolded) 16.dp else 12.dp),
+                ) {
+                    items(sortedApps, key = { it.toComponentKey().toString() }) { app ->
+                        var showMenu by remember(app.toComponentKey()) { mutableStateOf(false) }
+                        Box(contentAlignment = Alignment.Center) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        onClick = { onLaunchApp(app) },
+                                        onLongClick = { showMenu = true },
+                                    ),
+                            ) {
+                                ChairliftAppIcon(app = app, iconSize = homeIconSize)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = app.title?.toString().orEmpty(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                            AppLongPressMenu(expanded = showMenu, app = app, onDismiss = { showMenu = false })
+                        }
+                    }
+                }
+            }
+        } else if (activeCategory != null) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
