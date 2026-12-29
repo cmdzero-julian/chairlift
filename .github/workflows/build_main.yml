@@ -25,6 +25,9 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             mkdir -p ~/.android
             echo "$KEYSTORE_B64" | base64 --decode > ~/.android/debug.keystore
+            ls -la ~/.android/debug.keystore
+          else
+            echo "WARNING: CHAIRLIFT_DEBUG_KEYSTORE_B64 secret is empty!"
           fi
       - name: Build Chairlift Debug APK
         run: ./gradlew assembleLawnWithQuickstepGithubDebug
