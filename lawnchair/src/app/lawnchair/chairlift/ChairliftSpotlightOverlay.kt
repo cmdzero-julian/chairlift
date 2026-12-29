@@ -136,6 +136,9 @@ object ChairliftSpotlightOverlay {
       container.setBackgroundColor(AndroidColor.TRANSPARENT)
         activeLauncher?.get()?.let { l ->
             ChairliftFolderBlur.setFullScreenBlur(l, l.dragLayer, container, progress)
+            val wsScale = 1f - 0.05f * progress
+            l.workspace?.let { ws -> ws.scaleX = wsScale; ws.scaleY = wsScale }
+            l.hotseat?.let { hs -> hs.scaleX = wsScale; hs.scaleY = wsScale }
         }  
     }
 
@@ -190,8 +193,8 @@ object ChairliftSpotlightOverlay {
             container.visibility = View.VISIBLE
             val spring = SpringAnimation(FloatValueHolder(container.translationY)).apply {
                 this.spring = SpringForce(0f)
-                    .setStiffness(360f)
-                    .setDampingRatio(0.80f)
+                    .setStiffness(440f)
+                    .setDampingRatio(0.90f)
                 setStartVelocity(velocityY.coerceIn(-6000f, 6000f))
                 setMinimumVisibleChange(1f)
                 addUpdateListener { _, value, _ ->
@@ -223,8 +226,8 @@ object ChairliftSpotlightOverlay {
             val gen = animGen
             val spring = SpringAnimation(FloatValueHolder(container.translationY)).apply {
                 this.spring = SpringForce(-travelPx)
-                    .setStiffness(360f)
-                    .setDampingRatio(0.80f)
+                    .setStiffness(440f)
+                    .setDampingRatio(0.90f)
                 setStartVelocity(velocityY.coerceIn(-6000f, 6000f))
                 setMinimumVisibleChange(1f)
                 addUpdateListener { _, value, _ ->
@@ -249,6 +252,8 @@ object ChairliftSpotlightOverlay {
         container.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         activeLauncher?.get()?.let { l ->
                             ChairliftFolderBlur.clearFullScreenBlur(l, l.dragLayer)
+                            l.workspace?.let { ws -> ws.scaleX = 1f; ws.scaleY = 1f }
+                            l.hotseat?.let { hs -> hs.scaleX = 1f; hs.scaleY = 1f }
                         }
                         resultsRect = null
                         activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
