@@ -158,6 +158,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     private var hasBackGesture = false
     private var lastNightMode: Int = 0
     private var isLauncherResumed: Boolean = false
+    private var playReturnHomeSettle: Boolean = false
 
     val gestureController by unsafeLazy { GestureController(this) }
 
@@ -492,6 +493,14 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun getActivityLaunchOptions(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
+        playReturnHomeSettle = true
+        workspace?.let { ws ->
+            ws.animate().cancel()
+            ws.animate().scaleX(0.96f).scaleY(0.96f).alpha(0.9f)
+                .setDuration(160L)
+                .setInterpolator(android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f))
+                .start()
+        }
         return runCatching {
             super.getActivityLaunchOptions(v, item)
         }.getOrElse {
@@ -535,6 +544,28 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onResume() {
         super.onResume()
         isLauncherResumed = true
+        if (playReturnHomeSettle) {
+            playReturnHomeSettle = false
+            workspace?.let { ws ->
+                ws.animate().cancel()
+                ws.scaleX = 1.03f
+                ws.scaleY = 1.03f
+                ws.alpha = 0.88f
+                ws.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                    .setDuration(240L)
+                    .setInterpolator(android.view.animation.PathInterpolator(0.19f, 1f, 0.22f, 1f))
+                    .start()
+            }
+            hotseat?.let { hs ->
+                hs.animate().cancel()
+                hs.scaleX = 1f
+                hs.scaleY = 1f
+                hs.alpha = 1f
+            }
+        } else {
+            workspace?.let { ws -> ws.animate().cancel(); ws.scaleX = 1f; ws.scaleY = 1f; ws.alpha = 1f }
+            hotseat?.let { hs -> hs.animate().cancel(); hs.scaleX = 1f; hs.scaleY = 1f; hs.alpha = 1f }
+        }
         if (!app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) { app.lawnchair.chairlift.ChairliftAppLibraryTouchController.forceClose(this); workspace?.visibility = android.view.View.VISIBLE; workspace?.translationX = 0f; hotseat?.visibility = android.view.View.VISIBLE; hotseat?.translationX = 0f }; if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
         restartIfPending()
         refreshPredictionContainersFromModel()
