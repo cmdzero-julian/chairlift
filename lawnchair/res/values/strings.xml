@@ -1116,6 +1116,7 @@
     <string name="chairlift_app_library_heading">Chairlift App Library</string>
     <string name="chairlift_app_library_enabled">Far-right App Library page</string>
     <string name="chairlift_app_library_disable_swipe_up">Disable swipe-up app drawer</string>
+    <string name="chairlift_app_library_group_folders">Group apps into folders</string>
     <string name="chairlift_app_library_corner_radius">Card corner radius</string>
     <string name="chairlift_app_library_opacity">Card opacity</string>
     <string name="chairlift_app_library_top_padding">Top placement offset</string>
