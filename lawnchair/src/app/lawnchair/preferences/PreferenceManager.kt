@@ -197,6 +197,7 @@ class PreferenceManager @Inject constructor(
     // Chairlift: Fold-centric far-right iOS App Library (editable shape, opacity, placement)
     val chairliftAppLibraryEnabled = BoolPref("pref_chairlift_app_library_enabled", true, recreate)
     val chairliftDisableSwipeUpDrawer = BoolPref("pref_chairlift_disable_swipe_up_drawer", true, recreate)
+    val chairliftAppLibraryGroupFolders = BoolPref("pref_chairlift_app_library_group_folders", true, recreate)
     val chairliftAppLibraryCornerRadius = IntPref("pref_chairlift_app_library_corner_radius", 24, recreate)
     val chairliftAppLibraryOpacity = IntPref("pref_chairlift_app_library_opacity", 55, recreate)
     val chairliftAppLibraryTopPadding = IntPref("pref_chairlift_app_library_top_padding", 24, recreate)
