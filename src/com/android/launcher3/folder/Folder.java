@@ -424,11 +424,24 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         }
         final BaseDragLayer dragLayer = mActivityContext.getDragLayer();
         mChairliftBlurAnim = android.animation.ValueAnimator.ofFloat(open ? 0f : 1f, open ? 1f : 0f);
-        mChairliftBlurAnim.setDuration(open ? 220L : 170L);
+        mChairliftBlurAnim.setDuration(open ? 320L : 240L);
+        mChairliftBlurAnim.setInterpolator(new android.view.animation.PathInterpolator(0.19f, 1f, 0.22f, 1f));
         mChairliftBlurAnim.addUpdateListener(anim -> {
             float p = (Float) anim.getAnimatedValue();
             app.lawnchair.chairlift.ChairliftFolderBlur.setFullScreenBlur(
                     getContext(), dragLayer, Folder.this, p);
+            if (mActivityContext instanceof com.android.launcher3.Launcher) {
+                com.android.launcher3.Launcher l = (com.android.launcher3.Launcher) mActivityContext;
+                float wsScale = 1f - 0.06f * p;
+                if (l.getWorkspace() != null) {
+                    l.getWorkspace().setScaleX(wsScale);
+                    l.getWorkspace().setScaleY(wsScale);
+                }
+                if (l.getHotseat() != null) {
+                    l.getHotseat().setScaleX(wsScale);
+                    l.getHotseat().setScaleY(wsScale);
+                }
+            }
         });
         mChairliftBlurAnim.start();
     }
@@ -708,6 +721,17 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         }
         app.lawnchair.chairlift.ChairliftFolderBlur.clearFullScreenBlur(
                 getContext(), mActivityContext != null ? mActivityContext.getDragLayer() : null);
+        if (mActivityContext instanceof com.android.launcher3.Launcher) {
+            com.android.launcher3.Launcher l = (com.android.launcher3.Launcher) mActivityContext;
+            if (l.getWorkspace() != null) {
+                l.getWorkspace().setScaleX(1f);
+                l.getWorkspace().setScaleY(1f);
+            }
+            if (l.getHotseat() != null) {
+                l.getHotseat().setScaleX(1f);
+                l.getHotseat().setScaleY(1f);
+            }
+        }
     }
 
     @Override
