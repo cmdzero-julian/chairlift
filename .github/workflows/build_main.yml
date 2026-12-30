@@ -44,12 +44,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           APK_PATH=$(find build/outputs/apk -name "*.apk" | head -n 1)
+          cp "$APK_PATH" /tmp/Chairlift-debug.apk
           TAG="build-${{ github.run_number }}"
           NOTES=$(git log -1 --pretty=%B)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_PATH#Chairlift-debug.apk" --clobber
+            gh release upload "$TAG" /tmp/Chairlift-debug.apk --clobber
           else
-            gh release create "$TAG" "$APK_PATH#Chairlift-debug.apk" \
+            gh release create "$TAG" /tmp/Chairlift-debug.apk \
               --title "Chairlift Build #${{ github.run_number }}" \
               --notes "$NOTES" \
               --latest
