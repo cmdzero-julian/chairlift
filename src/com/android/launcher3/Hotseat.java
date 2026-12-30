@@ -115,6 +115,12 @@ public class Hotseat extends FrameLayout implements Insettable {
     private final View mQsb;
     private final FrameLayout mIconsContainer;
     private final View mBackgroundView;
+    private float mBgCornerRadius = 0f;
+    private int mBgInsetLeft = 0;
+    private int mBgInsetTop = 0;
+    private int mBgInsetRight = 0;
+    private int mBgInsetBottom = 0;
+    private int mBgBlurRadius = 0;
     private final HotseatPagedView mPagedView;
     private final PageIndicatorDots mPageIndicator;
     private final int mPageIndicatorHeight;
@@ -158,7 +164,23 @@ public class Hotseat extends FrameLayout implements Insettable {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         mIconsContainer.setClipChildren(false);
         mIconsContainer.setClipToPadding(false);
-        mBackgroundView = new View(context);
+        mBackgroundView = new View(context) {
+            @Override
+            protected void onDraw(android.graphics.Canvas canvas) {
+                if (mBgBlurRadius > 0) {
+                    app.lawnchair.chairlift.ChairliftFolderBlur.drawBlurredRoundedRectWithRadius(
+                            canvas,
+                            this,
+                            mBgInsetLeft,
+                            mBgInsetTop,
+                            getWidth() - mBgInsetRight,
+                            getHeight() - mBgInsetBottom,
+                            mBgCornerRadius,
+                            mBgBlurRadius);
+                }
+                super.onDraw(canvas);
+            }
+        };
         mBackgroundView.setLayoutParams(new LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         mBackgroundView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -219,11 +241,13 @@ public class Hotseat extends FrameLayout implements Insettable {
             }
         }
         View target = mBackgroundView;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            target.setRenderEffect(null);
+        }
         if (!preferenceManager.getHotseatBG().get()) {
+            mBgBlurRadius = 0;
             target.setBackground(null);
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                target.setRenderEffect(null);
-            }
+            target.invalidate();
             return;
         }
 
@@ -249,15 +273,13 @@ public class Hotseat extends FrameLayout implements Insettable {
                 insetHorizontalLeft, Math.min(insetVerticalTop, insetVerticalBottom), insetHorizontalRight, Math.min(insetVerticalTop, insetVerticalBottom));
         target.setBackground(bg);
 
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            int blurRadius = preferenceManager.getHotseatBGBlur().get();
-            if (blurRadius > 0) {
-                target.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                        blurRadius, blurRadius, android.graphics.Shader.TileMode.CLAMP));
-            } else {
-                target.setRenderEffect(null);
-            }
-        }
+        mBgCornerRadius = cornerRadius;
+        mBgInsetLeft = insetHorizontalLeft;
+        mBgInsetTop = Math.min(insetVerticalTop, insetVerticalBottom);
+        mBgInsetRight = insetHorizontalRight;
+        mBgInsetBottom = Math.min(insetVerticalTop, insetVerticalBottom);
+        mBgBlurRadius = preferenceManager.getHotseatBGBlur().get();
+        target.invalidate();
     }
 
     /** Provides translation X for hotseat icons for the channel. */

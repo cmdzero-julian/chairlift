@@ -225,6 +225,44 @@ object ChairliftFolderBlur {
     }
 
     @JvmStatic
+    fun drawBlurredRoundedRectWithRadius(
+        canvas: Canvas,
+        hostView: View,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        cornerRadius: Float,
+        radius: Int,
+    ) {
+        if (radius <= 0 || right <= left || bottom <= top) return
+        val dm = hostView.resources.displayMetrics
+        val screenW = dm.widthPixels
+        val screenH = dm.heightPixels
+        val blurred = getBlurredWallpaper(hostView.context, screenW, screenH, radius, hostView) ?: return
+
+        hostView.getLocationOnScreen(tempLoc)
+        val scaleX = blurred.width.toFloat() / screenW.toFloat()
+        val scaleY = blurred.height.toFloat() / screenH.toFloat()
+
+        val sx1 = ((tempLoc[0] + left) * scaleX).roundToInt().coerceIn(0, blurred.width)
+        val sy1 = ((tempLoc[1] + top) * scaleY).roundToInt().coerceIn(0, blurred.height)
+        val sx2 = ((tempLoc[0] + right) * scaleX).roundToInt().coerceIn(sx1, blurred.width)
+        val sy2 = ((tempLoc[1] + bottom) * scaleY).roundToInt().coerceIn(sy1, blurred.height)
+        if (sx2 <= sx1 || sy2 <= sy1) return
+
+        tempSrc.set(sx1, sy1, sx2, sy2)
+        tempDst.set(left, top, right, bottom)
+        tempPath.reset()
+        tempPath.addRoundRect(left, top, right, bottom, cornerRadius, cornerRadius, Path.Direction.CW)
+
+        val saveCount = canvas.save()
+        canvas.clipPath(tempPath)
+        canvas.drawBitmap(blurred, tempSrc, tempDst, bitmapPaint)
+        canvas.restoreToCount(saveCount)
+    }
+
+    @JvmStatic
     fun getAppLibraryBlurredWallpaper(
         context: Context,
         screenW: Int,
