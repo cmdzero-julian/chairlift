@@ -92,6 +92,7 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
     private CellLayout mCellLayout;
     private DragLayer mDragLayer;
     private ImageButton mReconfigureButton;
+    private android.widget.TextView mStackButton;
 
     private final int mBackgroundPadding;
     private final int mTouchTargetWidth;
@@ -366,28 +367,27 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
 
         int stackCount = app.lawnchair.chairlift.ChairliftWidgetStack.getStackCount(
                 getContext(), mWidgetView.getAppWidgetId());
-        android.widget.TextView stackBtn = new android.widget.TextView(getContext());
-        stackBtn.setText(stackCount > 1 ? "Edit Stack (" + stackCount + ")" : "Stack Widget");
-        stackBtn.setTextColor(android.graphics.Color.WHITE);
-        stackBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
-        stackBtn.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        mStackButton = new android.widget.TextView(getContext());
+        mStackButton.setText(stackCount > 1 ? "Edit Stack (" + stackCount + ")" : "Stack Widget");
+        mStackButton.setTextColor(android.graphics.Color.WHITE);
+        mStackButton.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+        mStackButton.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         int padH = (int) (12 * getResources().getDisplayMetrics().density);
         int padV = (int) (6 * getResources().getDisplayMetrics().density);
-        stackBtn.setPadding(padH, padV, padH, padV);
+        mStackButton.setPadding(padH, padV, padH, padV);
         android.graphics.drawable.GradientDrawable pillBg = new android.graphics.drawable.GradientDrawable();
         pillBg.setColor(0xDD1C1C1E);
         pillBg.setCornerRadius(20 * getResources().getDisplayMetrics().density);
-        stackBtn.setBackground(pillBg);
+        mStackButton.setBackground(pillBg);
         android.widget.FrameLayout.LayoutParams stackLp = new android.widget.FrameLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
-        stackLp.bottomMargin = (int) (6 * getResources().getDisplayMetrics().density);
-        stackBtn.setOnClickListener(view -> {
+                android.view.Gravity.CENTER);
+        mStackButton.setOnClickListener(view -> {
             close(true);
             app.lawnchair.chairlift.ChairliftWidgetStack.openStackEditor(mLauncher, mWidgetView);
         });
-        addView(stackBtn, stackLp);
+        addView(mStackButton, stackLp);
 
         if (FeatureFlags.ENABLE_WIDGET_TRANSITION_FOR_RESIZING.get()) {
             mWidgetView.setCellChildViewPreLayoutListener(mCellChildViewPreLayoutListener);
@@ -819,6 +819,14 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
         return sTmpRect.contains(xFrame, yFrame);
     }
 
+    private boolean isTouchOnStackButton(MotionEvent ev) {
+        if (mStackButton == null || mStackButton.getVisibility() != VISIBLE) return false;
+        int xFrame = (int) ev.getX() - getLeft();
+        int yFrame = (int) ev.getY() - getTop();
+        mStackButton.getHitRect(sTmpRect);
+        return sTmpRect.contains(xFrame, yFrame);
+    }
+
     @Override
     public boolean onControllerTouchEvent(MotionEvent ev) {
         int action = ev.getAction();
@@ -843,6 +851,9 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
 
     @Override
     public boolean onControllerInterceptTouchEvent(MotionEvent ev) {
+        if (isTouchOnStackButton(ev)) {
+            return false;
+        }
         if (ev.getAction() == MotionEvent.ACTION_DOWN && handleTouchDown(ev)) {
             return true;
         }
