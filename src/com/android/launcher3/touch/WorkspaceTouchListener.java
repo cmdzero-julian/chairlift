@@ -219,7 +219,8 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
     }
 
     private boolean canHandleLongPress() {
-        return AbstractFloatingView.getTopOpenView(mLauncher) == null
+        return AbstractFloatingView.getTopOpenViewWithType(
+                mLauncher, AbstractFloatingView.TYPE_ALL & ~AbstractFloatingView.TYPE_SNACKBAR) == null
                 && mLauncher.isInState(NORMAL);
     }
 
@@ -246,6 +247,7 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
 
                 mWorkspace.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,
                         HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                AbstractFloatingView.closeOpenViews(mLauncher, false, AbstractFloatingView.TYPE_SNACKBAR);
                 mLauncher.getStatsLogManager().logger().log(LAUNCHER_WORKSPACE_LONGPRESS);
                 mLauncher.showDefaultOptions(mTouchDownPoint.x, mTouchDownPoint.y);
                 if (mLauncher.isSplitSelectionActive()) {
