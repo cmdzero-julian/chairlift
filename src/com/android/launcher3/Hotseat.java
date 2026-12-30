@@ -270,14 +270,14 @@ public class Hotseat extends FrameLayout implements Insettable {
         background.setColor(finalColor);
         background.setCornerRadius(cornerRadius);
         InsetDrawable bg = new InsetDrawable(background,
-                insetHorizontalLeft, Math.min(insetVerticalTop, insetVerticalBottom), insetHorizontalRight, Math.min(insetVerticalTop, insetVerticalBottom));
+                insetHorizontalLeft, insetVerticalTop, insetHorizontalRight, insetVerticalBottom);
         target.setBackground(bg);
 
         mBgCornerRadius = cornerRadius;
         mBgInsetLeft = insetHorizontalLeft;
-        mBgInsetTop = Math.min(insetVerticalTop, insetVerticalBottom);
+        mBgInsetTop = insetVerticalTop;
         mBgInsetRight = insetHorizontalRight;
-        mBgInsetBottom = Math.min(insetVerticalTop, insetVerticalBottom);
+        mBgInsetBottom = insetVerticalBottom;
         mBgBlurRadius = preferenceManager.getHotseatBGBlur().get();
         target.invalidate();
     }
