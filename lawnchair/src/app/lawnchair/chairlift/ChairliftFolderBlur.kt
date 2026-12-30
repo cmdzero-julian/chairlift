@@ -1,51 +1,70 @@
 package app.lawnchair.chairlift
 
+import android.app.Activity
 import android.app.WallpaperManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Rect
-import android.graphics.RectF
-import android.view.View
-import app.lawnchair.preferences.PreferenceManager
-import com.hoko.blur.HokoBlur
-import kotlin.math.roundToInt
-import android.app.Activity
-import android.content.ContextWrapper
-import android.graphics.Color as AndroidColor
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
+import android.graphics.RectF
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import app.lawnchair.preferences.PreferenceManager
+import com.hoko.blur.HokoBlur
 import java.lang.ref.WeakReference
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
+
 object ChairliftFolderBlur {
-    private var cachedBitmap: Bitmap? = null
-    private var cachedWidth: Int = 0
-    private var cachedHeight: Int = 0
-    private var cachedRadius: Int = -1
-    private var lastAttemptTimeMs: Long = 0L
-    private var cachedLibraryBitmap: Bitmap? = null
-    private var cachedLibraryWidth: Int = 0
-    private var cachedLibraryHeight: Int = 0
-    private var lastLibraryAttemptTimeMs: Long = 0L
+    private data class BlurSnapshot(
+        val bitmap: Bitmap,
+        val width: Int,
+        val height: Int,
+        val radius: Int,
+    )
+
+    private val blurExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var folderSnapshot: BlurSnapshot? = null
+    private val folderBuildInFlight = AtomicBoolean(false)
+    @Volatile
+    private var lastFolderFailureMs: Long = 0L
+
+    @Volatile
+    private var librarySnapshot: BlurSnapshot? = null
+    private val libraryBuildInFlight = AtomicBoolean(false)
+    @Volatile
+    private var lastLibraryFailureMs: Long = 0L
+
     private var sharedBackdropRef: WeakReference<ImageView>? = null
-    
+
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val tempLoc = IntArray(2)
     private val tempSrc = Rect()
     private val tempDst = RectF()
     private val tempPath = Path()
 
+    private const val FAILURE_BACKOFF_MS = 30_000L
+
     @JvmStatic
     fun invalidateCache() {
-        cachedBitmap = null
-        cachedRadius = -1
-        cachedLibraryBitmap = null
-        cachedLibraryWidth = 0
-        cachedLibraryHeight = 0
+        folderSnapshot = null
+        librarySnapshot = null
+        lastFolderFailureMs = 0L
+        lastLibraryFailureMs = 0L
     }
 
     @JvmStatic
@@ -55,34 +74,20 @@ object ChairliftFolderBlur {
         }.getOrDefault(0)
     }
 
-    private fun getBlurredWallpaper(
-        context: Context,
+    private fun buildBlurredBitmap(
+        appContext: Context,
         screenW: Int,
         screenH: Int,
+        downscale: Int,
+        sampleFactor: Float,
         radius: Int,
     ): Bitmap? {
-        if (screenW <= 0 || screenH <= 0 || radius <= 0) return null
-        val existing = cachedBitmap
-        if (existing != null && !existing.isRecycled &&
-            cachedWidth == screenW && cachedHeight == screenH && cachedRadius == radius
-        ) {
-            return existing
-        }
-        val now = System.currentTimeMillis()
-        if (existing == null && cachedRadius == radius && now - lastAttemptTimeMs < 3000L) {
-            return null
-        }
-        lastAttemptTimeMs = now
-        cachedWidth = screenW
-        cachedHeight = screenH
-        cachedRadius = radius
-
         val wallpaperDrawable = runCatching {
-            WallpaperManager.getInstance(context).drawable
+            WallpaperManager.getInstance(appContext).drawable
         }.getOrNull() ?: return null
 
-        val targetW = (screenW / 2).coerceAtLeast(1)
-        val targetH = (screenH / 2).coerceAtLeast(1)
+        val targetW = (screenW / downscale).coerceAtLeast(1)
+        val targetH = (screenH / downscale).coerceAtLeast(1)
         val base = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
         val c = Canvas(base)
 
@@ -102,27 +107,71 @@ object ChairliftFolderBlur {
 
         val r = radius.coerceIn(1, 25)
         val blurred = runCatching {
-            HokoBlur.with(context)
+            HokoBlur.with(appContext)
                 .forceCopy(true)
                 .scheme(HokoBlur.SCHEME_NATIVE)
-                .sampleFactor(2f)
+                .sampleFactor(sampleFactor)
                 .radius(r)
                 .blur(base)
         }.getOrElse {
             runCatching {
-                HokoBlur.with(context)
+                HokoBlur.with(appContext)
                     .forceCopy(true)
                     .scheme(HokoBlur.SCHEME_JAVA)
-                    .sampleFactor(2f)
+                    .sampleFactor(sampleFactor)
                     .radius(r)
                     .blur(base)
             }.getOrNull()
         }
         if (blurred != null && blurred !== base) {
             base.recycle()
+        } else if (blurred == null) {
+            base.recycle()
         }
-        cachedBitmap = blurred
         return blurred
+    }
+
+    private fun getBlurredWallpaper(
+        context: Context,
+        screenW: Int,
+        screenH: Int,
+        radius: Int,
+        hostViewToInvalidate: View? = null,
+    ): Bitmap? {
+        if (screenW <= 0 || screenH <= 0 || radius <= 0) return null
+        val snap = folderSnapshot
+        if (snap != null && !snap.bitmap.isRecycled &&
+            snap.width == screenW && snap.height == screenH && snap.radius == radius
+        ) {
+            return snap.bitmap
+        }
+        val now = System.currentTimeMillis()
+        if (now - lastFolderFailureMs < FAILURE_BACKOFF_MS) {
+            return snap?.bitmap?.takeIf { !it.isRecycled }
+        }
+        if (folderBuildInFlight.compareAndSet(false, true)) {
+            val appCtx = context.applicationContext
+            val viewRef = hostViewToInvalidate?.let { WeakReference(it) }
+            blurExecutor.execute {
+                try {
+                    val bmp = buildBlurredBitmap(appCtx, screenW, screenH, downscale = 2, sampleFactor = 2f, radius = radius)
+                    if (bmp != null && !bmp.isRecycled) {
+                        folderSnapshot = BlurSnapshot(bmp, screenW, screenH, radius)
+                        lastFolderFailureMs = 0L
+                        mainHandler.post {
+                            viewRef?.get()?.invalidate()
+                        }
+                    } else {
+                        lastFolderFailureMs = System.currentTimeMillis()
+                    }
+                } catch (_: Throwable) {
+                    lastFolderFailureMs = System.currentTimeMillis()
+                } finally {
+                    folderBuildInFlight.set(false)
+                }
+            }
+        }
+        return snap?.bitmap?.takeIf { !it.isRecycled }
     }
 
     @JvmStatic
@@ -140,7 +189,7 @@ object ChairliftFolderBlur {
         val dm = hostView.resources.displayMetrics
         val screenW = dm.widthPixels
         val screenH = dm.heightPixels
-        val blurred = getBlurredWallpaper(hostView.context, screenW, screenH, radius) ?: return
+        val blurred = getBlurredWallpaper(hostView.context, screenW, screenH, radius, hostView) ?: return
 
         hostView.getLocationOnScreen(tempLoc)
         val scaleX = blurred.width.toFloat() / screenW.toFloat()
@@ -182,67 +231,44 @@ object ChairliftFolderBlur {
         screenH: Int,
     ): Bitmap? {
         if (screenW <= 0 || screenH <= 0) return null
-        val existing = cachedLibraryBitmap
-        if (existing != null && !existing.isRecycled &&
-            cachedLibraryWidth == screenW && cachedLibraryHeight == screenH
+        val snap = librarySnapshot
+        if (snap != null && !snap.bitmap.isRecycled &&
+            snap.width == screenW && snap.height == screenH
         ) {
-            return existing
+            return snap.bitmap
         }
         val now = System.currentTimeMillis()
-        if (existing == null && cachedLibraryWidth == screenW && cachedLibraryHeight == screenH &&
-            now - lastLibraryAttemptTimeMs < 3000L
-        ) {
-            return null
+        if (now - lastLibraryFailureMs < FAILURE_BACKOFF_MS) {
+            return snap?.bitmap?.takeIf { !it.isRecycled }
         }
-        lastLibraryAttemptTimeMs = now
-        cachedLibraryWidth = screenW
-        cachedLibraryHeight = screenH
-
-        val wallpaperDrawable = runCatching {
-            WallpaperManager.getInstance(context).drawable
-        }.getOrNull() ?: return null
-
-        val targetW = (screenW / 3).coerceAtLeast(1)
-        val targetH = (screenH / 3).coerceAtLeast(1)
-        val base = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-        val c = Canvas(base)
-
-        val dw = wallpaperDrawable.intrinsicWidth
-        val dh = wallpaperDrawable.intrinsicHeight
-        if (dw > 0 && dh > 0) {
-            val scale = maxOf(targetW.toFloat() / dw, targetH.toFloat() / dh)
-            val scaledW = (dw * scale).roundToInt()
-            val scaledH = (dh * scale).roundToInt()
-            val left = (targetW - scaledW) / 2
-            val top = (targetH - scaledH) / 2
-            wallpaperDrawable.setBounds(left, top, left + scaledW, top + scaledH)
-        } else {
-            wallpaperDrawable.setBounds(0, 0, targetW, targetH)
+        if (libraryBuildInFlight.compareAndSet(false, true)) {
+            val appCtx = context.applicationContext
+            blurExecutor.execute {
+                try {
+                    val bmp = buildBlurredBitmap(appCtx, screenW, screenH, downscale = 3, sampleFactor = 4f, radius = 25)
+                    if (bmp != null && !bmp.isRecycled) {
+                        librarySnapshot = BlurSnapshot(bmp, screenW, screenH, 25)
+                        lastLibraryFailureMs = 0L
+                        mainHandler.post {
+                            sharedBackdropRef?.get()?.let { bg ->
+                                if (bg.visibility == View.VISIBLE && !bmp.isRecycled) {
+                                    bg.setImageBitmap(bmp)
+                                    bg.colorFilter = PorterDuffColorFilter(AndroidColor.argb(105, 0, 0, 0), PorterDuff.Mode.SRC_OVER)
+                                    bg.setBackgroundColor(AndroidColor.TRANSPARENT)
+                                }
+                            }
+                        }
+                    } else {
+                        lastLibraryFailureMs = System.currentTimeMillis()
+                    }
+                } catch (_: Throwable) {
+                    lastLibraryFailureMs = System.currentTimeMillis()
+                } finally {
+                    libraryBuildInFlight.set(false)
+                }
+            }
         }
-        wallpaperDrawable.draw(c)
-
-        val blurred = runCatching {
-            HokoBlur.with(context)
-                .forceCopy(true)
-                .scheme(HokoBlur.SCHEME_NATIVE)
-                .sampleFactor(4f)
-                .radius(25)
-                .blur(base)
-        }.getOrElse {
-            runCatching {
-                HokoBlur.with(context)
-                    .forceCopy(true)
-                    .scheme(HokoBlur.SCHEME_JAVA)
-                    .sampleFactor(4f)
-                    .radius(25)
-                    .blur(base)
-            }.getOrNull()
-        }
-        if (blurred != null && blurred !== base) {
-            base.recycle()
-        }
-        cachedLibraryBitmap = blurred
-        return blurred
+        return snap?.bitmap?.takeIf { !it.isRecycled }
     }
 
     private fun findActivity(context: Context): Activity? {
@@ -322,17 +348,18 @@ object ChairliftFolderBlur {
     fun clearFullScreenBlur(context: Context, dragLayer: ViewGroup?) {
         sharedBackdropRef?.get()?.let { bg ->
             if (dragLayer == null || bg.parent === dragLayer || bg.context === dragLayer.context) {
-            bg.alpha = 0f
-            bg.visibility = View.GONE
-            (bg.parent as? ViewGroup)?.removeView(bg)
-            dragLayer?.removeView(bg)
+                bg.alpha = 0f
+                bg.visibility = View.GONE
+                (bg.parent as? ViewGroup)?.removeView(bg)
+                dragLayer?.removeView(bg)
                 sharedBackdropRef = null
-            }  
+            }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching { findActivity(context)?.window?.setBackgroundBlurRadius(0) }
         }
     }
+
     @JvmStatic
     fun resetForLauncher(activity: Activity) {
         sharedBackdropRef?.get()?.let { bg ->
