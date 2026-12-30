@@ -59,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +90,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.ui.theme.isSelectedThemeDark
 import app.lawnchair.preferences.PreferenceManager
+import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.search.adapter.HISTORY
@@ -101,6 +103,8 @@ import com.android.launcher3.allapps.BaseAllAppsAdapter
 import com.android.launcher3.search.SearchCallback
 import java.lang.ref.WeakReference
 import java.util.ArrayList
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * In-launcher pre-warmed top-down Spotlight Search overlay attached directly to launcher.dragLayer.
@@ -474,7 +478,20 @@ private fun ChairliftSpotlightContent(
         context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
     }
     val searchPrefs = remember(context) { PreferenceManager.getInstance(context) }
-    val searchAlgorithmPref by preferenceManager2().searchAlgorithm.asState()
+    val prefs2 = preferenceManager2()
+    val searchAlgorithmPref by prefs2.searchAlgorithm.asState()
+    val hiddenAppsAdapter = prefs2.hiddenApps.getAdapter()
+    val hiddenApps by hiddenAppsAdapter.state
+    val rootScope = rememberCoroutineScope()
+    val onToggleHideApp: (String, Boolean) -> Unit = { componentKeyStr, currentlyHidden ->
+        val updated = hiddenApps.toMutableSet().apply {
+            if (currentlyHidden) remove(componentKeyStr) else add(componentKeyStr)
+        }
+        rootScope.launch {
+            delay(100)
+            runCatching { hiddenAppsAdapter.onChange(updated) }
+        }
+    }
     val algorithm = remember(context, searchAlgorithmPref) {
         when {
             searchAlgorithmPref == LawnchairSearchAlgorithm.ASI_SEARCH &&
@@ -790,6 +807,8 @@ private fun ChairliftSpotlightContent(
                                             AppLongPressMenu(
                                                 expanded = showMenu,
                                                 app = matchedApp,
+                                                hiddenApps = hiddenApps,
+                                                onToggleHideApp = onToggleHideApp,
                                                 onDismiss = { showMenu = false },
                                             )
                                         }

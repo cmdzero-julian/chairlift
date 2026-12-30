@@ -375,7 +375,7 @@ class ChairliftAppLibraryTouchController(
 
     private fun refreshData() {
         val currentApps = launcher.appsView?.appsStore?.apps?.toList().orEmpty()
-        if (launcher.appsView?.appsStore != null) {
+        if (currentApps.isNotEmpty()) {
             cachedApps.value = currentApps
         }
         cachedStyle.value = ChairliftAppLibraryStyle(

@@ -49,7 +49,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,7 +106,18 @@ fun ChairliftAppLibrary(
         }
     }
 
-    val hiddenApps by prefs2.hiddenApps.asState()
+    val hiddenAppsAdapter = prefs2.hiddenApps.getAdapter()
+    val hiddenApps by hiddenAppsAdapter.state
+    val rootScope = rememberCoroutineScope()
+    val onToggleHideApp: (String, Boolean) -> Unit = { componentKeyStr, currentlyHidden ->
+        val updated = hiddenApps.toMutableSet().apply {
+            if (currentlyHidden) remove(componentKeyStr) else add(componentKeyStr)
+        }
+        rootScope.launch {
+            delay(100)
+            runCatching { hiddenAppsAdapter.onChange(updated) }
+        }
+    }
     val visibleApps = remember(apps, hiddenApps) {
         apps.filter { it.toComponentKey().toString() !in hiddenApps }
     }
@@ -203,7 +217,13 @@ fun ChairliftAppLibrary(
                                     textAlign = TextAlign.Center,
                                 )
                             }
-                            AppLongPressMenu(expanded = showMenu, app = app, onDismiss = { showMenu = false })
+                            AppLongPressMenu(
+                                expanded = showMenu,
+                                app = app,
+                                hiddenApps = hiddenApps,
+                                onToggleHideApp = onToggleHideApp,
+                                onDismiss = { showMenu = false },
+                            )
                         }
                     }
                 }
@@ -263,7 +283,13 @@ fun ChairliftAppLibrary(
                                     textAlign = TextAlign.Center,
                                 )
                             }
-                            AppLongPressMenu(expanded = showMenu, app = app, onDismiss = { showMenu = false })
+                            AppLongPressMenu(
+                                expanded = showMenu,
+                                app = app,
+                                hiddenApps = hiddenApps,
+                                onToggleHideApp = onToggleHideApp,
+                                onDismiss = { showMenu = false },
+                            )
                             }
                         }
                     }
@@ -310,12 +336,16 @@ fun ChairliftAppLibrary(
                                         CategoryAppTile(
                                             app = categoryApps.getOrNull(0),
                                             iconSize = homeIconSize,
+                                            hiddenApps = hiddenApps,
+                                            onToggleHideApp = onToggleHideApp,
                                             onLaunch = onLaunchApp,
                                             modifier = Modifier.weight(1f).fillMaxSize(),
                                         )
                                         CategoryAppTile(
                                             app = categoryApps.getOrNull(1),
                                             iconSize = homeIconSize,
+                                            hiddenApps = hiddenApps,
+                                            onToggleHideApp = onToggleHideApp,
                                             onLaunch = onLaunchApp,
                                             modifier = Modifier.weight(1f).fillMaxSize(),
                                         )
@@ -327,6 +357,8 @@ fun ChairliftAppLibrary(
                                         CategoryAppTile(
                                             app = categoryApps.getOrNull(2),
                                             iconSize = homeIconSize,
+                                            hiddenApps = hiddenApps,
+                                            onToggleHideApp = onToggleHideApp,
                                             onLaunch = onLaunchApp,
                                             modifier = Modifier.weight(1f).fillMaxSize(),
                                         )
@@ -457,6 +489,8 @@ private fun categorizeChairliftApps(
 private fun CategoryAppTile(
     app: AppInfo?,
     iconSize: Dp,
+    hiddenApps: Set<String>,
+    onToggleHideApp: (String, Boolean) -> Unit,
     onLaunch: (AppInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -479,6 +513,8 @@ private fun CategoryAppTile(
             AppLongPressMenu(
                 expanded = showMenu,
                 app = app,
+                hiddenApps = hiddenApps,
+                onToggleHideApp = onToggleHideApp,
                 onDismiss = { showMenu = false },
             )
         }
@@ -514,12 +550,12 @@ internal fun addAppToHomeScreen(context: android.content.Context, app: AppInfo):
 internal fun AppLongPressMenu(
     expanded: Boolean,
     app: AppInfo,
+    hiddenApps: Set<String>,
+    onToggleHideApp: (String, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    if (!expanded) return
     val context = LocalContext.current
-    val prefs2 = preferenceManager2()
-    val hiddenApps by prefs2.hiddenApps.asState()
-    val hiddenAppsAdapter = prefs2.hiddenApps.getAdapter()
     val pkg = app.targetComponent?.packageName
     val isSystemApp = remember(pkg, context) {
         if (pkg == null) true
@@ -573,15 +609,13 @@ internal fun AppLongPressMenu(
         DropdownMenuItem(
             text = { Text(if (isHidden) "Unhide app" else "Hide app") },
             onClick = {
-                val updated = hiddenApps.toMutableSet()
-                if (isHidden) updated.remove(componentKeyStr) else updated.add(componentKeyStr)
-                hiddenAppsAdapter.onChange(updated)
+                onDismiss()
+                onToggleHideApp(componentKeyStr, isHidden)
                 Toast.makeText(
                     context,
                     if (isHidden) "App unhidden" else "Hidden from App Library",
                     Toast.LENGTH_SHORT,
                 ).show()
-                onDismiss()
             },
         )
         DropdownMenuItem(
