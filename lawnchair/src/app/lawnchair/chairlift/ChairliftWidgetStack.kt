@@ -594,23 +594,41 @@ private fun WidgetStackEditorSheet(
     var searchQuery by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
-    fun finishAddingWidget(widgetId: Int, info: AppWidgetProviderInfo) {
+    fun commitAddedWidget(widgetId: Int) {
         val updated = (extraIds + widgetId).distinct()
         extraIds = updated
-        // Save via reflection-free helper
         val prefs = context.applicationContext.getSharedPreferences("chairlift_widget_stacks", Context.MODE_PRIVATE)
         prefs.edit()
             .putString("stack_ids_$primaryId", updated.joinToString(","))
             .putInt("stack_idx_$primaryId", updated.size)
             .apply()
         ChairliftWidgetStack.attach(host)
-        if (info.configure != null) {
-            runCatching {
-                launcher.appWidgetHolder.startConfigActivity(launcher, widgetId, 0)
-            }
-        }
         pickingWidget = false
         searchQuery = ""
+    }
+
+    fun finishAddingWidget(widgetId: Int, info: AppWidgetProviderInfo) {
+        val configComponent = info.configure
+        val isConfigOptional = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P &&
+            (info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL) != 0
+        if (configComponent != null && !isConfigOptional) {
+            val configIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+                component = configComponent
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+            }
+            scope.launch {
+                val result = runCatching {
+                    BlankActivity.startBlankActivityForResult(launcher, configIntent)
+                }.getOrNull()
+                if (result?.resultCode == Activity.RESULT_OK) {
+                    commitAddedWidget(widgetId)
+                } else {
+                    runCatching { launcher.appWidgetHolder.deleteAppWidgetId(widgetId) }
+                }
+            }
+        } else {
+            commitAddedWidget(widgetId)
+        }
     }
 
     fun updateExtras(newExtras: List<Int>) {
