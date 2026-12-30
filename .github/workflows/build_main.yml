@@ -30,7 +30,8 @@ jobs:
             echo "$KEYSTORE_B64" | base64 --decode > ~/.android/debug.keystore
             ls -la ~/.android/debug.keystore
           else
-            echo "WARNING: CHAIRLIFT_DEBUG_KEYSTORE_B64 secret is empty!"
+            echo "ERROR: CHAIRLIFT_DEBUG_KEYSTORE_B64 secret is empty! Refusing to build with an ephemeral keystore." >&2
+            exit 1
           fi
       - name: Build Chairlift Debug APK
         run: ./gradlew assembleLawnWithQuickstepGithubDebug
