@@ -119,7 +119,10 @@ fun ChairliftAppLibrary(
         }
     }
     val visibleApps = remember(apps, hiddenApps) {
-        apps.filter { it.toComponentKey().toString() !in hiddenApps }
+        apps.asSequence()
+            .filter { it.toComponentKey().toString() !in hiddenApps }
+            .distinctBy { it.toComponentKey().toString() }
+            .toList()
     }
     val groupFolders = prefs.chairliftAppLibraryGroupFolders.getAdapter().state.value
     val sortedApps = remember(visibleApps) {
@@ -600,18 +603,24 @@ internal fun AppLongPressMenu(
                     val icon = Utilities.loadFullDrawableWithoutTheme(launcher, app, 0, 0, outObj)
                     val defaultTitle = (outObj[0] as? LauncherActivityInfo)?.label?.toString()
                         ?: app.title?.toString().orEmpty()
-                    ChairliftAppLibraryTouchController.forceClose(launcher)
-                    AbstractFloatingView.closeAllOpenViews(launcher)
-                    ComposeBottomSheet.show(
-                        context = launcher,
-                        contentPaddings = PaddingValues(bottom = 64.dp),
-                    ) {
-                        CustomizeAppDialog(
-                            icon = icon,
-                            defaultTitle = defaultTitle,
-                            componentKey = app.toComponentKey(),
-                        ) { close(true) }
-                    }
+                    val key = app.toComponentKey()
+                    // Defer closing overlays & opening ComposeBottomSheet until DropdownMenu finishes dismissing
+                    launcher.dragLayer?.postDelayed({
+                        if (launcher.isDestroyed || launcher.isFinishing) return@postDelayed
+                        ChairliftSpotlightOverlay.hide(launcher)
+                        ChairliftAppLibraryTouchController.forceClose(launcher)
+                        AbstractFloatingView.closeAllOpenViews(launcher)
+                        ComposeBottomSheet.show(
+                            context = launcher,
+                            contentPaddings = PaddingValues(bottom = 64.dp),
+                        ) {
+                            CustomizeAppDialog(
+                                icon = icon,
+                                defaultTitle = defaultTitle,
+                                componentKey = key,
+                            ) { close(true) }
+                        }
+                    }, 80L)
                 }
             },
         )

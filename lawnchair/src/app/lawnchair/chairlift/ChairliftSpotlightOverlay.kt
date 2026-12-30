@@ -585,12 +585,26 @@ private fun ChairliftSpotlightContent(
                         }
                         val action = target.searchAction
                         val pkg = target.packageName.orEmpty()
+                        val cls = target.extras?.getString("class")
+                        val user = target.userHandle
                         val title = action?.title?.toString()?.takeIf { it.isNotBlank() }
                             ?: if (action == null && pkg.isNotBlank()) {
-                                runCatching {
-                                    val pm = context.packageManager
-                                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-                                }.getOrNull()
+                                val storeApps = ChairliftSpotlightOverlay.activeLauncher?.get()?.appsView?.appsStore?.apps
+                                storeApps?.firstOrNull { a ->
+                                    val c = a.targetComponent
+                                    c != null && c.packageName == pkg &&
+                                        (cls.isNullOrBlank() || c.className == cls) &&
+                                        a.user == user
+                                }?.title?.toString()?.takeIf { it.isNotBlank() }
+                                    ?: runCatching {
+                                        val la = context.getSystemService(LauncherApps::class.java)
+                                        val ai = la?.getApplicationInfo(pkg, 0, user)
+                                        if (ai != null) context.packageManager.getApplicationLabel(ai).toString() else null
+                                    }.getOrNull()
+                                    ?: runCatching {
+                                        val pm = context.packageManager
+                                        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                                    }.getOrNull()
                             } else {
                                 null
                             }

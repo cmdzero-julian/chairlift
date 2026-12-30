@@ -68,8 +68,6 @@ class ChairliftAppLibraryTouchController(
                     panel.visibility = View.GONE
                     panel.isClickable = false
                     panel.isFocusable = false
-                    (panel.parent as? ViewGroup)?.removeView(panel)
-                    launcher.dragLayer?.removeView(panel)
                 }
             }
             isOpenFlag = false
@@ -371,7 +369,6 @@ class ChairliftAppLibraryTouchController(
             panel.isFocusable = false
             panel.translationX = screenWidth()
             panel.setBackgroundColor(AndroidColor.TRANSPARENT)
-            (panel.parent as? ViewGroup)?.removeView(panel)
         }
         launcher.workspace?.let { ws ->
             ws.visibility = View.VISIBLE
