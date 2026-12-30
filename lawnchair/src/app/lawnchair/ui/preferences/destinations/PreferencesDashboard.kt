@@ -130,6 +130,9 @@ fun PreferencesDashboard(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
+        app.lawnchair.chairlift.ChairliftUpdaterCard()
+        Spacer(modifier = Modifier.height(8.dp))
+
         val deckLayout = prefs2.deckLayout.getAdapter()
         PreferenceGroup {
             PreferenceCategory(

@@ -156,6 +156,7 @@ android {
          */
         versionCode 16_00_02_01_00 + (System.getenv("GITHUB_RUN_NUMBER")?.toInteger() ?: 0)
         versionName "${versionDisplayName}"
+        buildConfigField "int", "CHAIRLIFT_BUILD_NUMBER", "${System.getenv('GITHUB_RUN_NUMBER')?.toInteger() ?: 0}"
         buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${versionDisplayName}\""
         buildConfigField "String", "MAJOR_VERSION", "\"${majorVersion}\""
         buildConfigField "String", "COMMIT_HASH", "\"${buildCommit}\""
