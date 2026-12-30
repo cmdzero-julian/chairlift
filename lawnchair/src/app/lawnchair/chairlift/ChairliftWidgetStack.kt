@@ -131,6 +131,38 @@ object ChairliftWidgetStack {
     fun getStackCount(context: Context, primaryId: Int): Int = 1 + getExtraWidgetIds(context, primaryId).size
 
     @JvmStatic
+    fun migratePrimaryId(context: Context, oldId: Int, newId: Int) {
+        if (oldId <= 0 || newId <= 0 || oldId == newId) return
+        val sp = prefs(context)
+        val rawIds = sp.getString("$KEY_PREFIX_IDS$oldId", null)
+        if (rawIds.isNullOrBlank()) return
+        val idx = sp.getInt("$KEY_PREFIX_IDX$oldId", 0)
+        sp.edit()
+            .putString("$KEY_PREFIX_IDS$newId", rawIds)
+            .putInt("$KEY_PREFIX_IDX$newId", idx)
+            .remove("$KEY_PREFIX_IDS$oldId")
+            .remove("$KEY_PREFIX_IDX$oldId")
+            .apply()
+    }
+
+    @JvmStatic
+    fun removeStack(
+        context: Context,
+        holder: com.android.launcher3.widget.LauncherWidgetHolder?,
+        primaryId: Int,
+    ) {
+        if (primaryId <= 0) return
+        val extraIds = getExtraWidgetIds(context, primaryId)
+        for (extraId in extraIds) {
+            runCatching { holder?.deleteAppWidgetId(extraId) }
+        }
+        prefs(context).edit()
+            .remove("$KEY_PREFIX_IDS$primaryId")
+            .remove("$KEY_PREFIX_IDX$primaryId")
+            .apply()
+    }
+
+    @JvmStatic
     fun getAllStackedWidgetIds(context: Context): Set<Int> {
         val out = mutableSetOf<Int>()
         for ((key, value) in prefs(context).all) {

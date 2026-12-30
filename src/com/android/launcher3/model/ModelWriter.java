@@ -475,7 +475,10 @@ public class ModelWriter {
         if (holder != null && !info.isCustomWidget() && info.isWidgetIdAllocated()) {
             // Deleting an app widget ID is a void call but writes to disk before returning
             // to the caller...
-            enqueueDeleteRunnable(newModelTask(() -> holder.deleteAppWidgetId(info.appWidgetId)));
+            enqueueDeleteRunnable(newModelTask(() -> {
+                app.lawnchair.chairlift.ChairliftWidgetStack.removeStack(mContext, holder, info.appWidgetId);
+                holder.deleteAppWidgetId(info.appWidgetId);
+            }));
         }
         deleteItemFromDatabase(info, reason);
     }

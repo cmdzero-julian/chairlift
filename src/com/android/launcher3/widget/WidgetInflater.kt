@@ -122,10 +122,12 @@ constructor(
             if (item.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_ID_NOT_VALID)) {
                 if (!item.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_ID_ALLOCATED)) {
                     // Id has not been allocated yet. Allocate a new id.
+                    val oldId = item.appWidgetId
                     LauncherWidgetHolder.newInstance(context).let {
                         item.appWidgetId = it.allocateAppWidgetId()
                         it.destroy()
                     }
+                    app.lawnchair.chairlift.ChairliftWidgetStack.migratePrimaryId(context, oldId, item.appWidgetId)
                     item.restoreStatus =
                         item.restoreStatus or LauncherAppWidgetInfo.FLAG_ID_ALLOCATED
 
@@ -205,7 +207,9 @@ constructor(
                         }
                     }.getOrDefault(-1)
                     if (newId > 0) {
+                        val oldId = item.appWidgetId
                         item.appWidgetId = newId
+                        app.lawnchair.chairlift.ChairliftWidgetStack.migratePrimaryId(context, oldId, newId)
                         val pendingInfo = PendingAddWidgetInfo(fallbackProvider, item.sourceContainer)
                         pendingInfo.spanX = item.spanX
                         pendingInfo.spanY = item.spanY
