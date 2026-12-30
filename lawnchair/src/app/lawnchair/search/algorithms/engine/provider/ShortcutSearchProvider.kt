@@ -11,7 +11,11 @@ import com.android.launcher3.shortcuts.ShortcutRequest
 
 object ShortcutSearchProvider {
     fun search(context: Context, appResults: List<SearchResult.App>): List<SearchResult.Shortcut> {
-    
+        if (appResults.size == 1 && context.isDefaultLauncher()) {
+            return runCatching {
+                getShortcuts(appResults.first().data, context).map { SearchResult.Shortcut(data = it) }
+            }.getOrDefault(emptyList())
+        }
         return emptyList()
     }
 
