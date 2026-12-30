@@ -3,11 +3,17 @@ package app.lawnchair.chairlift
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
+import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairLauncher
+import app.lawnchair.gestures.config.GestureHandlerConfig
+import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherState
 import com.android.launcher3.util.TouchController
 import kotlin.math.abs
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 
 class ChairliftSpotlightTouchController(
     private val launcher: LawnchairLauncher,
@@ -21,6 +27,15 @@ class ChairliftSpotlightTouchController(
     private var intercepting: Boolean = false
     private var draggingToOpen: Boolean = false
     private var draggingToClose: Boolean = false
+    private var spotlightSwipeEnabled: Boolean = true
+
+    init {
+        launcher.lifecycleScope.launch {
+            PreferenceManager2.getInstance(launcher).swipeDownGestureHandler.get()
+                .onEach { spotlightSwipeEnabled = it is GestureHandlerConfig.OpenAppSearch }
+                .launchIn(this)
+        }
+    }
 
     private fun travelPx(): Float = (launcher.resources.displayMetrics.density * 220f).coerceAtLeast(300f)
 
@@ -64,6 +79,7 @@ class ChairliftSpotlightTouchController(
                 downY = ev.y
 
                 if (!ChairliftSpotlightOverlay.isOpen) {
+                    if (!spotlightSwipeEnabled) return false
                     if (ev.y < statusBarHeightPx) return false
                     if (ChairliftAppLibraryTouchController.isAppLibraryOpen) return false
                     if (AbstractFloatingView.getTopOpenView(launcher) != null) return false
