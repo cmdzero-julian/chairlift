@@ -146,7 +146,7 @@ fun About(
         item {
             PreferenceGroupItem(
                 cutTop = true,
-                cutBottom = false,
+                cutBottom = true,
             ) {
                 ClickablePreference(
                     label = "Releases",
@@ -156,6 +156,26 @@ fun About(
                         if (intent.resolveActivity(context.packageManager) != null) {
                             context.startActivity(intent)
                         }
+                    },
+                )
+            }
+        }
+        item {
+            Spacer(Modifier.height(3.dp))
+        }
+        item {
+            PreferenceGroupItem(
+                cutTop = true,
+                cutBottom = false,
+            ) {
+                ClickablePreference(
+                    label = "Copy Widget Debug Log",
+                    subtitle = "Copy recent widget lifecycle & protection events",
+                    onClick = {
+                        val log = app.lawnchair.chairlift.ChairliftWidgetAudit.getLog(context)
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Chairlift Widget Log", log))
+                        android.widget.Toast.makeText(context, "Widget debug log copied", android.widget.Toast.LENGTH_SHORT).show()
                     },
                 )
             }

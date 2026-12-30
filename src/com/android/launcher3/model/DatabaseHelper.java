@@ -316,6 +316,8 @@ public class DatabaseHelper extends NoLocaleSQLiteHelper implements
      * in our model.
      */
     public void removeGhostWidgets(SQLiteDatabase db) {
+        // Chairlift: never purge host widget IDs automatically (protects foldable multi-DB & widget stacks).
+        if (true) return;
         // Get all existing widget ids.
         final LauncherWidgetHolder holder = newLauncherWidgetHolder();
         try {

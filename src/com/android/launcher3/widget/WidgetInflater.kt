@@ -103,6 +103,13 @@ constructor(
                 item.restoreStatus != LauncherAppWidgetInfo.RESTORE_COMPLETED
         ) {
             if (appWidgetInfo == null) {
+                if (app.lawnchair.chairlift.ChairliftWidgetAudit.isPackageInstalled(context, item.providerName?.packageName)) {
+                    app.lawnchair.chairlift.ChairliftWidgetAudit.record(
+                        context,
+                        "BLOCKED WidgetInflater(unrestored) id=${item.appWidgetId} pkg=${item.providerName?.packageName}",
+                    )
+                    return InflationResult(TYPE_PENDING, isUpdate = false, widgetInfo = null)
+                }
                 return InflationResult(
                     type = TYPE_DELETE,
                     reason =
@@ -229,6 +236,10 @@ constructor(
                     ).isInstalled()
                 }.getOrDefault(false)
                 if (pkgStillInstalled) {
+                    app.lawnchair.chairlift.ChairliftWidgetAudit.record(
+                        context,
+                        "BLOCKED WidgetInflater(completed) id=${item.appWidgetId} pkg=${item.providerName?.packageName}",
+                    )
                     FileLog.w(Launcher.TAG, "Preserving widget whose package is still installed: id=" + item.appWidgetId)
                     return InflationResult(TYPE_PENDING, isUpdate = false, widgetInfo = null)
                 }

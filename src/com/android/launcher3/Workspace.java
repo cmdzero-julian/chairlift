@@ -3735,6 +3735,15 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             if (info instanceof LauncherAppWidgetInfo) {
                 LauncherAppWidgetInfo appWidgetInfo = (LauncherAppWidgetInfo) info;
                 if (appWidgetInfo.appWidgetId == appWidgetId) {
+                    String pkg = appWidgetInfo.providerName != null
+                            ? appWidgetInfo.providerName.getPackageName() : null;
+                    if (app.lawnchair.chairlift.ChairliftWidgetAudit.isPackageInstalled(mLauncher, pkg)) {
+                        app.lawnchair.chairlift.ChairliftWidgetAudit.record(mLauncher,
+                                "BLOCKED removeWidget id=" + appWidgetId + " pkg=" + pkg);
+                        return true;
+                    }
+                    app.lawnchair.chairlift.ChairliftWidgetAudit.record(mLauncher,
+                            "ALLOW removeWidget id=" + appWidgetId + " pkg=" + pkg);
                     mLauncher.removeItem(view, appWidgetInfo, true,
                             "widget is removed in response to widget remove broadcast");
                     return true;

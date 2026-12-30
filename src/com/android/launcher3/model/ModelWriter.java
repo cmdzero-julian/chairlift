@@ -426,6 +426,15 @@ public class ModelWriter {
                 .collect(
                         Collectors.joining(","))
                 + ". Reason: [" + (TextUtils.isEmpty(reason) ? "unknown" : reason) + "]");
+        for (ItemInfo item : items) {
+            if (item instanceof LauncherAppWidgetInfo lawi) {
+                app.lawnchair.chairlift.ChairliftWidgetAudit.record(
+                        mContext,
+                        "DB_DELETE id=" + lawi.appWidgetId + " pkg="
+                                + (lawi.providerName != null ? lawi.providerName.getPackageName() : "null")
+                                + " reason=" + reason);
+            }
+        }
         notifyDelete(items);
         enqueueDeleteRunnable(newModelTask(() -> {
             for (ItemInfo item : items) {

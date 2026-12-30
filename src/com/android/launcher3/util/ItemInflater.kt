@@ -128,6 +128,19 @@ class ItemInflater<T>(
         try {
             val (type, reason, _, isUpdate, widgetInfo) = widgetInflater.inflateAppWidget(item)
             if (type == WidgetInflater.TYPE_DELETE) {
+                if (app.lawnchair.chairlift.ChairliftWidgetAudit.isPackageInstalled(context, item.providerName?.packageName)) {
+                    app.lawnchair.chairlift.ChairliftWidgetAudit.record(
+                        context,
+                        "BLOCKED ItemInflater id=${item.appWidgetId} pkg=${item.providerName?.packageName} reason=$reason",
+                    )
+                    val pending = PendingAppWidgetHostView(context, widgetHolder, item, widgetInfo)
+                    prepareAppWidget(pending, item)
+                    return pending
+                }
+                app.lawnchair.chairlift.ChairliftWidgetAudit.record(
+                    context,
+                    "DELETE ItemInflater id=${item.appWidgetId} pkg=${item.providerName?.packageName} reason=$reason",
+                )
                 writer.deleteItemFromDatabase(item, reason)
                 return null
             }

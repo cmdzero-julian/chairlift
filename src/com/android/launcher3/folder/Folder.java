@@ -1493,12 +1493,12 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         int centeredTop = centerY - height / 2;
 
         sTempRect.set(mActivityContext.getFolderBoundingBox());
-        int left = Utilities.boundToRange(centeredLeft, sTempRect.left, sTempRect.right - width);
-        int top = Utilities.boundToRange(centeredTop, sTempRect.top, sTempRect.bottom - height);
-        int[] inOutPosition = new int[]{left, top};
-        mActivityContext.updateOpenFolderPosition(inOutPosition, sTempRect, width, height);
-        left = inOutPosition[0];
-        top = inOutPosition[1];
+        int screenCenteredLeft = sTempRect.left + (sTempRect.width() - width) / 2;
+        int screenCenteredTop = sTempRect.top + (sTempRect.height() - height) / 2;
+        int left = Utilities.boundToRange(
+                screenCenteredLeft, sTempRect.left, Math.max(sTempRect.left, sTempRect.right - width));
+        int top = Utilities.boundToRange(
+                screenCenteredTop, sTempRect.top, Math.max(sTempRect.top, sTempRect.bottom - height));
 
         int folderPivotX = width / 2 + (centeredLeft - left);
         int folderPivotY = height / 2 + (centeredTop - top);
