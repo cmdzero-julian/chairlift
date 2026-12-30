@@ -701,10 +701,25 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                 && shouldIgnoreTouchDown(event.getX(), event.getY())) {
             return false;
         }
+        int action = event.getActionMasked();
         // Lawnchair: Icon swipe gesture feature
         if (handleIconSwipeTouchEvent(event)) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                animate().cancel();
+                animate().scaleX(1f).scaleY(1f).setDuration(220)
+                        .setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0.9f, 0.2f, 1f)).start();
+            }
             return true;
-        } int action = event.getActionMasked(); if (action == MotionEvent.ACTION_DOWN) { animate().cancel(); animate().scaleX(0.92f).scaleY(0.92f).setDuration(80).setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)).start(); } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) { animate().cancel(); animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0.9f, 0.2f, 1f)).start(); }
+        }
+        if (action == MotionEvent.ACTION_DOWN) {
+            animate().cancel();
+            animate().scaleX(0.92f).scaleY(0.92f).setDuration(80)
+                    .setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)).start();
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            animate().cancel();
+            animate().scaleX(1f).scaleY(1f).setDuration(220)
+                    .setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0.9f, 0.2f, 1f)).start();
+        }
         if (isLongClickable()) {
             super.onTouchEvent(event);
             mLongPressHelper.onTouchEvent(event);
