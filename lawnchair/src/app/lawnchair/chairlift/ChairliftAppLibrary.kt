@@ -406,27 +406,36 @@ private fun categorizeChairliftApps(
     val result = linkedMapOf<String, MutableList<AppInfo>>()
     val reclassifyBuckets = setOf("Other", "Google Apps", "System Apps")
 
-    val financeKeywords = listOf(
+    val tokenSplitRegex = Regex("[^a-z0-9]+")
+    val financePackages = setOf(
+        "au.com.ingdirect.android", "au.gov.ato.mygovid.droid", "au.gov.ato.atoapp",
+        "au.com.nab.mobile", "com.anz.android.gomoney", "com.anz.android",
+        "com.commbank.netbank", "org.westpac.bank", "au.com.up.money",
+    )
+    val financeTokens = setOf(
         "bank", "commbank", "anz", "nab", "westpac", "upbank", "ing", "paypal",
         "wallet", "pay", "finance", "super", "ato", "mygov", "hcf", "medibank", "bupa",
     )
-    val shoppingKeywords = listOf(
-        "shop", "amazon", "ebay", "alibaba", "aliexpress", "kmart", "target",
-        "bunnings", "jb", "coles", "woolworths", "carsales", "gumtree", "marketplace",
+    val shoppingPackages = setOf(
+        "com.jbhifi.app", "au.com.jbhifi",
     )
-    val foodKeywords = listOf(
-        "uber", "eats", "doordash", "menulog", "deliveroo", "mcdonald", "kfc",
-        "domino", "starbucks", "food", "coffee",
+    val shoppingTokens = setOf(
+        "shop", "shopping", "amazon", "ebay", "alibaba", "aliexpress", "kmart", "target",
+        "bunnings", "jbhifi", "coles", "woolworths", "carsales", "gumtree", "marketplace",
     )
-    val commKeywords = listOf(
+    val foodTokens = setOf(
+        "uber", "ubereats", "eats", "doordash", "menulog", "deliveroo", "mcdonalds", "kfc",
+        "dominos", "starbucks", "food", "coffee",
+    )
+    val commTokens = setOf(
         "phone", "dialer", "messaging", "messages", "sms", "mail", "gmail", "outlook",
-        "whatsapp", "telegram", "discord", "messenger", "slack", "teams", "contacts",
+        "whatsapp", "telegram", "discord", "messenger", "slack", "teams", "contacts", "meet",
     )
-    val photoKeywords = listOf(
+    val photoTokens = setOf(
         "camera", "gallery", "photos", "lens", "snapseed", "lightroom",
     )
-    val utilityKeywords = listOf(
-        "settings", "clock", "calc", "calendar", "files", "myfiles", "notes", "keep",
+    val utilityTokens = setOf(
+        "settings", "clock", "calc", "calculator", "calendar", "files", "myfiles", "notes", "keep",
         "browser", "chrome", "firefox", "brave", "goodlock", "navstar", "play",
         "vending", "galaxy", "samsung", "find", "home",
     )
@@ -435,8 +444,10 @@ private fun categorizeChairliftApps(
         for (app in bucketApps) {
             val targetCategory = if (baselineCategory in reclassifyBuckets) {
                 val pkg = app.targetComponent?.packageName.orEmpty()
-                val title = app.title?.toString().orEmpty()
-                val haystack = "${pkg.lowercase()} ${title.lowercase()}"
+                val pkgLower = pkg.lowercase()
+                val titleLower = app.title?.toString().orEmpty().lowercase()
+                val tokens = (pkgLower.split(tokenSplitRegex) + titleLower.split(tokenSplitRegex))
+                    .filterTo(HashSet()) { it.isNotEmpty() }
 
                 val nativeCategory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && pkg.isNotEmpty()) {
                     when (runCatching { context.packageManager.getApplicationInfo(pkg, 0).category }.getOrDefault(ApplicationInfo.CATEGORY_UNDEFINED)) {
@@ -455,12 +466,12 @@ private fun categorizeChairliftApps(
                 }
 
                 nativeCategory ?: when {
-                    financeKeywords.any { haystack.contains(it) } -> "Finance & Health"
-                    shoppingKeywords.any { haystack.contains(it) } -> "Shopping"
-                    foodKeywords.any { haystack.contains(it) } -> "Food & Drink"
-                    commKeywords.any { haystack.contains(it) } -> "Communication"
-                    photoKeywords.any { haystack.contains(it) } -> "Photo & Video"
-                    utilityKeywords.any { haystack.contains(it) } -> "Utilities"
+                    pkgLower in financePackages || tokens.any { it in financeTokens } -> "Finance & Health"
+                    pkgLower in shoppingPackages || tokens.any { it in shoppingTokens } -> "Shopping"
+                    tokens.any { it in foodTokens } -> "Food & Drink"
+                    tokens.any { it in commTokens } -> "Communication"
+                    tokens.any { it in photoTokens } -> "Photo & Video"
+                    tokens.any { it in utilityTokens } -> "Utilities"
                     else -> "Other"
                 }
             } else {
