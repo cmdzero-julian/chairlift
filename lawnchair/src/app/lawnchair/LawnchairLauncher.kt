@@ -338,6 +338,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
         val newNightMode = newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         if (newNightMode != lastNightMode) {
             app.lawnchair.chairlift.ChairliftWidgetAudit.record(
@@ -347,9 +348,7 @@ class LawnchairLauncher : QuickstepLauncher() {
             lastNightMode = newNightMode
             app.lawnchair.chairlift.ChairliftFolderBlur.invalidateCache()
             requestCleanRestart()
-            return
         }
-        super.onConfigurationChanged(newConfig)
     }
 
     override fun onStateBack() {
