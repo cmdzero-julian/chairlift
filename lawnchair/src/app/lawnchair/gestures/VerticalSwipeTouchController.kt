@@ -6,6 +6,7 @@ import android.view.ViewConfiguration
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.gestures.config.GestureHandlerConfig
+import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherState
@@ -24,9 +25,14 @@ class VerticalSwipeTouchController(
     BothAxesSwipeDetector.Listener {
 
     private val prefs = PreferenceManager2.getInstance(launcher)
+    private val legacyPrefs = PreferenceManager.getInstance(launcher)
     private val detector = BothAxesSwipeDetector(launcher, this)
 
+    private var swipeUpConfig: GestureHandlerConfig = GestureHandlerConfig.OpenAppDrawer
     private var overrideSwipeUp = false
+
+    private fun isDrawerDisabledByAppLibrary(): Boolean =
+        legacyPrefs.chairliftAppLibraryEnabled.get() && legacyPrefs.chairliftDisableSwipeUpDrawer.get()
     private var overrideSwipeDown = false
     private var overrideTwoFingerSwipeUp = false
     private var overrideTwoFingerSwipeDown = false
@@ -49,7 +55,10 @@ class VerticalSwipeTouchController(
     init {
         launcher.lifecycleScope.launch {
             prefs.swipeUpGestureHandler.get()
-                .onEach { overrideSwipeUp = it !is GestureHandlerConfig.OpenAppDrawer }
+                .onEach {
+                    swipeUpConfig = it
+                    overrideSwipeUp = it !is GestureHandlerConfig.OpenAppDrawer
+                }
                 .launchIn(this)
             prefs.swipeDownGestureHandler.get()
                 .onEach { overrideSwipeDown = it !is GestureHandlerConfig.OpenNotifications  && it !is GestureHandlerConfig.OpenAppSearch}
@@ -140,6 +149,8 @@ class VerticalSwipeTouchController(
             if (velocity < 0) {
                 if (effectivePointerCount == 1 && overrideSwipeUp) {
                     gestureController.onSwipeUp()
+                } else if (effectivePointerCount == 1 && isDrawerDisabledByAppLibrary()) {
+                    // Swipe-up app drawer disabled while App Library is active
                 } else if (effectivePointerCount == 2 && overrideTwoFingerSwipeUp) {
                     gestureController.onTwoFingerSwipeUp()
                 }
@@ -163,7 +174,7 @@ class VerticalSwipeTouchController(
         var directions = 0
         when (pointerCount) {
             1 -> {
-                if (overrideSwipeUp) {
+                if (overrideSwipeUp || isDrawerDisabledByAppLibrary()) {
                     directions = directions or BothAxesSwipeDetector.DIRECTION_UP
                 }
                 if (overrideSwipeDown) {

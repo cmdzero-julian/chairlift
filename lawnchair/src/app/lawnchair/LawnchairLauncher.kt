@@ -576,7 +576,11 @@ class LawnchairLauncher : QuickstepLauncher() {
             workspace?.let { ws -> ws.animate().cancel(); ws.scaleX = 1f; ws.scaleY = 1f; ws.alpha = 1f }
             hotseat?.let { hs -> hs.animate().cancel(); hs.scaleX = 1f; hs.scaleY = 1f; hs.alpha = 1f }
         }
-        if (!app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) { app.lawnchair.chairlift.ChairliftAppLibraryTouchController.forceClose(this); workspace?.visibility = android.view.View.VISIBLE; workspace?.translationX = 0f; hotseat?.visibility = android.view.View.VISIBLE; hotseat?.translationX = 0f }; if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
+        if (!app.lawnchair.chairlift.ChairliftAppLibraryTouchController.isAppLibraryOpen) { app.lawnchair.chairlift.ChairliftAppLibraryTouchController.forceClose(this); workspace?.visibility = android.view.View.VISIBLE; workspace?.translationX = 0f; hotseat?.visibility = android.view.View.VISIBLE; hotseat?.translationX = 0f }
+        if (isSwipeUpDrawerDisabled()) {
+            appsView?.visibility = android.view.View.GONE
+            appsView?.alpha = 0f
+        }
         restartIfPending()
         refreshPredictionContainersFromModel()
 
@@ -599,11 +603,32 @@ class LawnchairLauncher : QuickstepLauncher() {
             },
         )
     }
-    override fun onStateSetStart(state: LauncherState) { super.onStateSetStart(state); if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f; if (state == LauncherState.ALL_APPS) { dragLayer?.post { if (stateManager.state == LauncherState.ALL_APPS) { stateManager.goToState(LauncherState.NORMAL, false) } } } } }
-    override fun onStateSetEnd(state: LauncherState) { if (prefs.chairliftAppLibraryEnabled.get()) { appsView?.visibility = android.view.View.GONE; appsView?.alpha = 0f }
-        if (state == LauncherState.ALL_APPS && prefs.chairliftAppLibraryEnabled.get()) {
-            stateManager.goToState(LauncherState.NORMAL, false)
-            return
+    private fun isSwipeUpDrawerDisabled(): Boolean =
+        prefs.chairliftAppLibraryEnabled.get() && prefs.chairliftDisableSwipeUpDrawer.get()
+
+    override fun onStateSetStart(state: LauncherState) {
+        super.onStateSetStart(state)
+        if (isSwipeUpDrawerDisabled()) {
+            appsView?.visibility = android.view.View.GONE
+            appsView?.alpha = 0f
+            if (state == LauncherState.ALL_APPS) {
+                dragLayer?.post {
+                    if (stateManager.state == LauncherState.ALL_APPS) {
+                        stateManager.goToState(LauncherState.NORMAL, false)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onStateSetEnd(state: LauncherState) {
+        if (isSwipeUpDrawerDisabled()) {
+            appsView?.visibility = android.view.View.GONE
+            appsView?.alpha = 0f
+            if (state == LauncherState.ALL_APPS) {
+                stateManager.goToState(LauncherState.NORMAL, false)
+                return
+            }
         }
         super.onStateSetEnd(state)
         refreshPredictionContainersFromModel()

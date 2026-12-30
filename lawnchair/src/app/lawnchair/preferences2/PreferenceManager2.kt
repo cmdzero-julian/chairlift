@@ -853,7 +853,7 @@ class PreferenceManager2 @Inject constructor(
 
     val swipeUpGestureHandler = serializablePreference<GestureHandlerConfig>(
         key = stringPreferencesKey("swipe_up_gesture_handler"),
-        defaultValue = GestureHandlerConfig.NoOp,
+        defaultValue = GestureHandlerConfig.OpenAppDrawer,
     )
 
     /** Swipe down gesture handler
