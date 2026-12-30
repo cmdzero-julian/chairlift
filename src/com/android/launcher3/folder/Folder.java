@@ -719,17 +719,20 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             mChairliftBlurAnim.cancel();
             mChairliftBlurAnim = null;
         }
-        app.lawnchair.chairlift.ChairliftFolderBlur.clearFullScreenBlur(
-                getContext(), mActivityContext != null ? mActivityContext.getDragLayer() : null);
-        if (mActivityContext instanceof com.android.launcher3.Launcher) {
-            com.android.launcher3.Launcher l = (com.android.launcher3.Launcher) mActivityContext;
-            if (l.getWorkspace() != null) {
-                l.getWorkspace().setScaleX(1f);
-                l.getWorkspace().setScaleY(1f);
-            }
-            if (l.getHotseat() != null) {
-                l.getHotseat().setScaleX(1f);
-                l.getHotseat().setScaleY(1f);
+        Folder openFolder = mActivityContext != null ? getOpen(mActivityContext) : null;
+        if (openFolder == null || openFolder == this) {
+            app.lawnchair.chairlift.ChairliftFolderBlur.clearFullScreenBlur(
+                    getContext(), mActivityContext != null ? mActivityContext.getDragLayer() : null);
+            if (mActivityContext instanceof com.android.launcher3.Launcher) {
+                com.android.launcher3.Launcher l = (com.android.launcher3.Launcher) mActivityContext;
+                if (l.getWorkspace() != null) {
+                    l.getWorkspace().setScaleX(1f);
+                    l.getWorkspace().setScaleY(1f);
+                }
+                if (l.getHotseat() != null) {
+                    l.getHotseat().setScaleX(1f);
+                    l.getHotseat().setScaleY(1f);
+                }
             }
         }
     }
@@ -1184,9 +1187,12 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             mChairliftBlurAnim.cancel();
             mChairliftBlurAnim = null;
         }
-        app.lawnchair.chairlift.ChairliftFolderBlur.clearFullScreenBlur(
-                getContext(), mActivityContext.getDragLayer());
         mIsOpen = false;
+        Folder openFolder = mActivityContext != null ? getOpen(mActivityContext) : null;
+        if (openFolder == null || openFolder == this) {
+            app.lawnchair.chairlift.ChairliftFolderBlur.clearFullScreenBlur(
+                    getContext(), mActivityContext.getDragLayer());
+        }
 
         // TODO: Clear all active animations.
         BaseDragLayer parent = (BaseDragLayer) getParent();
