@@ -240,7 +240,9 @@ class ChairliftAppLibraryTouchController(
                     style = cachedStyle.value,
                     onLaunchApp = { app ->
                         animatePanel(open = false)
-                        app.intent?.let { runCatching { launcher.startActivity(it) } }
+                        app.intent?.let { intent ->
+                            runCatching { launcher.startActivitySafely(panelContainer, intent, app) }
+                        }
                     },
                 )
             }

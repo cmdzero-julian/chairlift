@@ -723,12 +723,24 @@ private fun ChairliftSpotlightContent(
                                     val shortcut = target.shortcutInfo
                                     val pkg = target.packageName.orEmpty()
                                     val pkgName = row.target.packageName
-                                    val matchedApp = remember(pkgName) {
+                                    val clsName = target.extras?.getString("class")
+                                    val userHandle = target.userHandle ?: android.os.Process.myUserHandle()
+                                    val matchedApp = remember(pkgName, clsName, userHandle) {
                                         if (pkgName.isNullOrBlank()) null
-                                        else ChairliftSpotlightOverlay.activeLauncher?.get()?.appsView?.appsStore?.apps
-                                            ?.firstOrNull { it.targetComponent?.packageName == pkgName }
+                                        else {
+                                            val apps = ChairliftSpotlightOverlay.activeLauncher?.get()?.appsView?.appsStore?.apps
+                                            apps?.firstOrNull { app ->
+                                                val comp = app.targetComponent
+                                                comp != null &&
+                                                    comp.packageName == pkgName &&
+                                                    (clsName.isNullOrBlank() || comp.className == clsName) &&
+                                                    app.user == userHandle
+                                            } ?: apps?.firstOrNull {
+                                                it.targetComponent?.packageName == pkgName && it.user == userHandle
+                                            }
+                                        }
                                     }
-                                    var showMenu by remember(pkgName) { mutableStateOf(false) }
+                                    var showMenu by remember(pkgName, clsName, userHandle) { mutableStateOf(false) }
 
                                     Box(modifier = Modifier.fillMaxWidth()) {
                                         Row(
@@ -740,6 +752,7 @@ private fun ChairliftSpotlightContent(
                                                         onDismiss()
                                                         val pi = action?.pendingIntent
                                                         val intent = action?.intent
+                                                        val activeLauncher = ChairliftSpotlightOverlay.activeLauncher?.get()
                                                         when {
                                                             pi != null -> runCatching { pi.send() }
                                                             intent != null -> runCatching {
@@ -750,14 +763,30 @@ private fun ChairliftSpotlightContent(
                                                             shortcut != null -> runCatching {
                                                                 launcherApps?.startShortcut(shortcut, null, null)
                                                             }
+                                                            matchedApp != null && activeLauncher != null -> runCatching {
+                                                                activeLauncher.startActivitySafely(null, matchedApp.intent, matchedApp)
+                                                            }
+                                                            pkg.isNotBlank() && !clsName.isNullOrBlank() && launcherApps != null -> runCatching {
+                                                                launcherApps.startMainActivity(
+                                                                    android.content.ComponentName(pkg, clsName),
+                                                                    userHandle,
+                                                                    null,
+                                                                    null,
+                                                                )
+                                                            }
                                                             pkg.isNotBlank() -> runCatching {
-                                                                context.packageManager
-                                                                    .getLaunchIntentForPackage(pkg)
-                                                                    ?.let {
-                                                                        context.startActivity(
-                                                                            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                                                        )
-                                                                    }
+                                                                val activity = launcherApps?.getActivityList(pkg, userHandle)?.firstOrNull()
+                                                                if (activity != null) {
+                                                                    launcherApps.startMainActivity(activity.componentName, userHandle, null, null)
+                                                                } else {
+                                                                    context.packageManager
+                                                                        .getLaunchIntentForPackage(pkg)
+                                                                        ?.let {
+                                                                            context.startActivity(
+                                                                                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                                            )
+                                                                        }
+                                                                }
                                                             }
                                                         }
                                                     },

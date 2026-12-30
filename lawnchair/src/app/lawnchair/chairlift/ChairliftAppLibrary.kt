@@ -621,7 +621,21 @@ internal fun AppLongPressMenu(
         DropdownMenuItem(
             text = { Text("App Info") },
             onClick = {
-                if (pkg != null) {
+                val comp = app.targetComponent
+                if (comp != null) {
+                    val launcherApps = context.getSystemService(android.content.pm.LauncherApps::class.java)
+                    val started = runCatching {
+                        launcherApps?.startAppDetailsActivity(comp, app.user, null, null)
+                        launcherApps != null
+                    }.getOrDefault(false)
+                    if (!started && pkg != null) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)),
+                            )
+                        }
+                    }
+                } else if (pkg != null) {
                     runCatching {
                         context.startActivity(
                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)),
@@ -636,9 +650,9 @@ internal fun AppLongPressMenu(
                 text = { Text("Uninstall") },
                 onClick = {
                     runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)),
-                        )
+                        val uninstallIntent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null))
+                            .putExtra(Intent.EXTRA_USER, app.user)
+                        context.startActivity(uninstallIntent)
                     }
                     onDismiss()
                 },
