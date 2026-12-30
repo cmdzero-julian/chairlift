@@ -244,7 +244,7 @@ fun resolveFolderBackgroundColor(context: Context): Int {
 fun getFolderAnimDuration(context: Context): Int {
     val prefs2 = PreferenceManager2.getInstance(context)
     val speed = prefs2.folderAnimationSpeed.firstCached(prefs2)
-    val baseDuration = context.resources.getInteger(R.integer.config_materialFolderExpandDuration)
+    val baseDuration = maxOf(320, context.resources.getInteger(R.integer.config_materialFolderExpandDuration))
     return (baseDuration + speed.durationDelta).coerceAtLeast(context.resources.getInteger(R.integer.config_folderDelay))
 }
 

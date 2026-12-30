@@ -113,7 +113,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         mIsOpening = true;
 
         Resources res = mContent.getResources();
-        mDuration = Math.max(320, LawnchairUtilsKt.getFolderAnimDuration(mContext));
+        mDuration = LawnchairUtilsKt.getFolderAnimDuration(mContext);
         mDelay = res.getInteger(R.integer.config_folderDelay);
 
         mFolderOpenInterpolator = new android.view.animation.PathInterpolator(0.19f, 1f, 0.22f, 1f);
