@@ -609,8 +609,10 @@ private fun ChairliftSpotlightContent(
                 val showSettings = searchPrefs.searchResultSettingsEntry.get() || searchPrefs.searchResultSettings.get()
                 val showCalc = searchPrefs.searchResultCalculator.get()
                 val showHistory = searchPrefs.searchResulRecentSuggestion.get()
+                val seenApps = HashSet<String>()
                 rows = parsed.filter { row ->
-                    when (spotlightSectionKey(row)) {
+                    val section = spotlightSectionKey(row)
+                    val allowed = when (section) {
                         "APPS" -> showApps
                         "SHORTCUTS" -> showShortcuts
                         "WEB" -> showWeb
@@ -620,6 +622,15 @@ private fun ChairliftSpotlightContent(
                         "CALCULATOR" -> showCalc
                         "HISTORY" -> showHistory
                         else -> true
+                    }
+                    if (!allowed) return@filter false
+                    if (section == "APPS" && row.target.resultType == SearchTargetCompat.RESULT_TYPE_APPLICATION) {
+                        val pkg = row.target.packageName.orEmpty()
+                        val cls = row.target.extras?.getString("class").orEmpty()
+                        val uid = row.target.userHandle.hashCode()
+                        seenApps.add("$pkg/$cls/$uid")
+                    } else {
+                        true
                     }
                 }
             }
