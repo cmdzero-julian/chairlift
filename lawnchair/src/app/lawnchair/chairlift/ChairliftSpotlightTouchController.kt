@@ -4,6 +4,7 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
 import app.lawnchair.LawnchairLauncher
+import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherState
 import com.android.launcher3.util.TouchController
 import kotlin.math.abs
@@ -65,6 +66,7 @@ class ChairliftSpotlightTouchController(
                 if (!ChairliftSpotlightOverlay.isOpen) {
                     if (ev.y < statusBarHeightPx) return false
                     if (ChairliftAppLibraryTouchController.isAppLibraryOpen) return false
+                    if (AbstractFloatingView.getTopOpenView(launcher) != null) return false
                     if (!launcher.isInState(LauncherState.NORMAL)) return false
                 }
 
