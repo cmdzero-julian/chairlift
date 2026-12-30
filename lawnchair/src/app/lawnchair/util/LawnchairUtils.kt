@@ -237,7 +237,7 @@ fun resolveFolderBackgroundColor(context: Context): Int {
     } else {
         ColorTokens.FolderBackgroundColor.resolveColor(context)
     }
-    return ColorUtils.setAlphaComponent(base, getFolderBackgroundAlpha(context))
+    return ColorUtils.setAlphaComponent(base, 255)
 }
 
 /** Get the actual folder anim duration with user's speed setting applied in milliseconds */
