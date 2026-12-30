@@ -111,6 +111,17 @@ class ChairliftAppLibraryTouchController(
             set(value) {
                 isOpenFlag = value
             }
+
+        fun closeAnimated(launcher: LawnchairLauncher): Boolean {
+            if (!isAppLibraryOpen) return false
+            val active = activeController?.get()
+            if (active != null && active.launcher === launcher) {
+                active.animatePanel(open = false)
+                return true
+            }
+            forceClose(launcher)
+            return true
+        }
     }
     private val prefs = PreferenceManager.getInstance(launcher)
     private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop

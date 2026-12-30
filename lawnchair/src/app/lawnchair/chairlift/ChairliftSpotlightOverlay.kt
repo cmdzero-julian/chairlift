@@ -380,14 +380,7 @@ object ChairliftSpotlightOverlay {
             isFocusable = false
             isFocusableInTouchMode = false
             visibility = View.GONE
-            setOnKeyListener { _, keyCode, event ->
-                if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-                    dismiss(launcher)
-                    true
-                } else {
-                    false
-                }
-            }
+
         }
 
         val composeView = ComposeView(launcher).apply {

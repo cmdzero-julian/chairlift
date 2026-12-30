@@ -352,6 +352,13 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onStateBack() {
+        if (app.lawnchair.chairlift.ChairliftSpotlightOverlay.isOpen) {
+            app.lawnchair.chairlift.ChairliftSpotlightOverlay.dismiss(this)
+            return
+        }
+        if (app.lawnchair.chairlift.ChairliftAppLibraryTouchController.closeAnimated(this)) {
+            return
+        }
         val searchInput = mAppsView?.searchUiManager?.editText
         val isSearching = mAppsView?.isSearching == true || searchInput?.hasFocus() == true
         if (isSearching) {
