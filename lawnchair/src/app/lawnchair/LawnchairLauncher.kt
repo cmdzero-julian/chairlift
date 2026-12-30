@@ -502,14 +502,29 @@ class LawnchairLauncher : QuickstepLauncher() {
         return ActivityOptionsWrapper(options, callbacks)
     }
 
+    private val launchRestoreRunnable = Runnable {
+        if (isLauncherResumed && playReturnHomeSettle) {
+            playReturnHomeSettle = false
+            workspace?.let { ws ->
+                ws.animate().cancel()
+                ws.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                    .setDuration(160L)
+                    .setInterpolator(android.view.animation.PathInterpolator(0.19f, 1f, 0.22f, 1f))
+                    .start()
+            }
+        }
+    }
+
     override fun getActivityLaunchOptions(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
         playReturnHomeSettle = true
         workspace?.let { ws ->
+            ws.removeCallbacks(launchRestoreRunnable)
             ws.animate().cancel()
             ws.animate().scaleX(0.96f).scaleY(0.96f).alpha(0.9f)
                 .setDuration(160L)
                 .setInterpolator(android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f))
                 .start()
+            ws.postDelayed(launchRestoreRunnable, 450L)
         }
         return runCatching {
             super.getActivityLaunchOptions(v, item)
@@ -636,6 +651,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun onPause() {
         isLauncherResumed = false
+        workspace?.removeCallbacks(launchRestoreRunnable)
         app.lawnchair.chairlift.ChairliftSpotlightOverlay.hide(this)
         super.onPause()
     }
