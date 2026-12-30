@@ -375,10 +375,14 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
         int padH = (int) (12 * getResources().getDisplayMetrics().density);
         int padV = (int) (6 * getResources().getDisplayMetrics().density);
         mStackButton.setPadding(padH, padV, padH, padV);
+        float density = getResources().getDisplayMetrics().density;
         android.graphics.drawable.GradientDrawable pillBg = new android.graphics.drawable.GradientDrawable();
-        pillBg.setColor(0xDD1C1C1E);
-        pillBg.setCornerRadius(20 * getResources().getDisplayMetrics().density);
+        pillBg.setColor(0xE61C1C1E);
+        pillBg.setStroke((int) (1 * density), 0x44FFFFFF);
+        pillBg.setCornerRadius(20 * density);
         mStackButton.setBackground(pillBg);
+        mStackButton.setElevation(4f * density);
+        mStackButton.setClickable(true);
         android.widget.FrameLayout.LayoutParams stackLp = new android.widget.FrameLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -387,7 +391,10 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
             close(true);
             app.lawnchair.chairlift.ChairliftWidgetStack.openStackEditor(mLauncher, mWidgetView);
         });
-        addView(mStackButton, stackLp);
+        android.view.ViewGroup innerFrame = (getChildCount() > 0 && getChildAt(0) instanceof android.view.ViewGroup)
+                ? (android.view.ViewGroup) getChildAt(0)
+                : this;
+        innerFrame.addView(mStackButton, stackLp);
 
         if (FeatureFlags.ENABLE_WIDGET_TRANSITION_FOR_RESIZING.get()) {
             mWidgetView.setCellChildViewPreLayoutListener(mCellChildViewPreLayoutListener);
