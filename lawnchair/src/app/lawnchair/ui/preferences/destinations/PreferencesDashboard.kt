@@ -107,8 +107,10 @@ fun PreferencesDashboard(
 
     val aboutDescrption = if (prefs.hideVersionInfo.get()) {
         prefs.pseudonymVersion.get()
+    } else if (BuildConfig.CHAIRLIFT_BUILD_NUMBER > 0) {
+        "${context.getString(R.string.derived_app_name)} · Build #${BuildConfig.CHAIRLIFT_BUILD_NUMBER}"
     } else {
-        "${context.getString(R.string.derived_app_name)} ${BuildConfig.MAJOR_VERSION}"
+        "${context.getString(R.string.derived_app_name)} ${BuildConfig.VERSION_DISPLAY_NAME}"
     }
 
     PreferenceLayout(
@@ -118,13 +120,6 @@ fun PreferencesDashboard(
         backArrowVisible = false,
         actions = { PreferencesOverflowMenu(currentRoute = currentRoute, onNavigate = onNavigate) },
     ) {
-        AnnouncementPreference()
-
-        if (BuildConfig.APPLICATION_ID.contains("nightly") || BuildConfig.DEBUG) {
-            PreferencesDebugWarning()
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
         if (!context.isDefaultLauncher()) {
             PreferencesSetDefaultLauncherWarning()
             Spacer(modifier = Modifier.height(8.dp))
@@ -331,21 +326,6 @@ fun RowScope.PreferencesOverflowMenu(
 
         Spacer(Modifier.height(MenuDefaults.GroupSpacing))
     }
-}
-
-@Composable
-fun PreferencesDebugWarning(
-    modifier: Modifier = Modifier,
-) {
-    WarningPreference(
-        // Don't move to strings.xml, no need to translate this warning
-        text = "You are using a development build, which may contain bugs and broken features. Use at your own risk!",
-        modifier = modifier.padding(horizontal = 16.dp),
-        standalone = true,
-        colors = ListItemDefaults.segmentedColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-        ),
-    )
 }
 
 @Composable

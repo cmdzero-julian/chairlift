@@ -137,12 +137,9 @@ final def isReleaseBuild = ciBuild
         || ciRef.endsWith("-beta")
         || ciRef.endsWith("-rc")
         || ciRef.endsWith("-stable"))
-final def devReleaseName = ciBuild ? "Dev.(#${ciRunNumber})" : "Dev.(${buildCommit})"
-
-final def version = "16"
-final def releaseName = "Beta 1"
-final def versionDisplayName = "${version}.${isReleaseBuild ? releaseName : devReleaseName}"
-final def majorVersion = versionDisplayName.split("\\.")[0]
+final def version = "1.0"
+final def versionDisplayName = ciBuild && ciRunNumber ? "${version} (Build #${ciRunNumber})" : "${version} (${buildCommit})"
+final def majorVersion = version
 
 final def quickstepMinSdk = "35"
 final def quickstepMaxSdk = "37"
@@ -228,7 +225,7 @@ android {
 
         debug {
             applicationIdSuffix ".debug"
-            resValue("string", "derived_app_name", "Chairlift (Debug)")
+            resValue("string", "derived_app_name", "Chairlift")
 
             manifestPlaceholders.quickstepMinSdk = "0"
             manifestPlaceholders.quickstepMaxSdk = "100000"
