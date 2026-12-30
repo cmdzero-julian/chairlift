@@ -292,6 +292,8 @@ object ChairliftSpotlightOverlay {
         container.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         activeLauncher?.get()?.let { l ->
             ChairliftFolderBlur.clearFullScreenBlur(l, l.dragLayer)
+            l.workspace?.let { ws -> ws.scaleX = 1f; ws.scaleY = 1f }
+            l.hotseat?.let { hs -> hs.scaleX = 1f; hs.scaleY = 1f }
         }
         (container.parent as? ViewGroup)?.removeView(container)
         activeLauncher?.get()?.workspace?.let { ws -> ws.post { ws.requestFocus() } }
@@ -316,12 +318,18 @@ object ChairliftSpotlightOverlay {
                 activeLauncher = null
             }
             ChairliftFolderBlur.clearFullScreenBlur(launcher, launcher.dragLayer)
+            launcher.workspace?.let { ws -> ws.scaleX = 1f; ws.scaleY = 1f }
+            launcher.hotseat?.let { hs -> hs.scaleX = 1f; hs.scaleY = 1f }
         }
     }
 
     fun dismiss(launcher: LawnchairLauncher) {
         activeLauncher = WeakReference(launcher)
-        hide()
+        if (isOpen) {
+            finishDrag(open = false)
+        } else {
+            hide(launcher)
+        }
     }
 
     private fun hideKeyboard(container: View) {
