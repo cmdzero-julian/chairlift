@@ -322,6 +322,9 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
+        if (changed && getWidth() > 0 && getHeight() > 0) {
+            app.lawnchair.chairlift.ChairliftWidgetStack.onHostSizeChanged(this, getWidth(), getHeight());
+        }
         mIsScrollable = isTaggedAsScrollable() || checkScrollableRecursively(this);
     }
 

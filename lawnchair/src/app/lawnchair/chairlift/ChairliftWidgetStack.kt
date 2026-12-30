@@ -216,6 +216,19 @@ object ChairliftWidgetStack {
     }
 
     @JvmStatic
+    fun onHostSizeChanged(host: LauncherAppWidgetHostView, widthPx: Int, heightPx: Int) {
+        if (isStackChild(host) || widthPx <= 0 || heightPx <= 0) return
+        val state = states[host] ?: return
+        if (state.extraViews.isEmpty()) return
+        val density = host.resources.displayMetrics.density.coerceAtLeast(1f)
+        val widthDp = (widthPx / density).toInt().coerceAtLeast(60)
+        val heightDp = (heightPx / density).toInt().coerceAtLeast(60)
+        for ((_, child) in state.extraViews) {
+            runCatching { child.updateAppWidgetSize(Bundle(), widthDp, heightDp, widthDp, heightDp) }
+        }
+    }
+
+    @JvmStatic
     fun onPrimaryWidgetUpdated(host: LauncherAppWidgetHostView) {
         if (isStackChild(host)) return
         val state = states[host] ?: return
@@ -259,8 +272,9 @@ object ChairliftWidgetStack {
         }
 
         val density = host.resources.displayMetrics.density.coerceAtLeast(1f)
-        val widthDp = ((host.width.takeIf { it > 0 } ?: 300) / density).toInt().coerceAtLeast(60)
-        val heightDp = ((host.height.takeIf { it > 0 } ?: 200) / density).toInt().coerceAtLeast(60)
+        val hasSize = host.width > 0 && host.height > 0
+        val widthDp = if (hasSize) (host.width / density).toInt().coerceAtLeast(60) else 0
+        val heightDp = if (hasSize) (host.height / density).toInt().coerceAtLeast(60) else 0
 
         for (id in extraIds) {
             val existing = existingById[id]
@@ -272,7 +286,9 @@ object ChairliftWidgetStack {
                 runCatching {
                     launcher.appWidgetHolder.createView(id, providerInfo).apply {
                         tag = STACK_CHILD_MARKER
-                        updateAppWidgetSize(Bundle(), widthDp, heightDp, widthDp, heightDp)
+                        if (hasSize) {
+                            updateAppWidgetSize(Bundle(), widthDp, heightDp, widthDp, heightDp)
+                        }
                     }
                 }.getOrNull() ?: continue
             }
