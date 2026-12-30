@@ -255,8 +255,8 @@ fun ChairliftUpdaterCard(modifier: Modifier = Modifier) {
                         text = when {
                             downloading -> "Downloading APK… ${(progress * 100).toInt()}%"
                             checking -> "Checking GitHub Releases…"
-                            hasUpdate && rel != null -> rel.notes.ifBlank { "Current: Build #$currentBuild" }
                             statusText != null -> statusText!!
+                            hasUpdate && rel != null -> rel.notes.ifBlank { "Current: Build #$currentBuild" }
                             else -> "Installed: Build #$currentBuild"
                         },
                         style = MaterialTheme.typography.bodySmall,
