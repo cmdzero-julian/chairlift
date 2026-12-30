@@ -319,6 +319,41 @@ object ChairliftWidgetStack {
         host.invalidate()
     }
 
+    private fun tryStartDrag(
+        host: LauncherAppWidgetHostView,
+        state: StackState,
+        ev: MotionEvent,
+        total: Int,
+    ): Boolean {
+        if (state.dragging) return true
+        if (state.decided) return false
+        val touchSlop = ViewConfiguration.get(host.context).scaledTouchSlop
+        val dx = ev.x - state.downX
+        val dy = ev.y - state.downY
+        if (abs(dy) > touchSlop && abs(dy) >= abs(dx)) {
+            state.decided = true
+            state.dragging = false
+            return false
+        }
+        if (abs(dx) > touchSlop && abs(dx) > abs(dy) * 1.2f) {
+            val canSwipeLeft = dx < 0f && state.activeIndex < total - 1
+            val canSwipeRight = dx > 0f && state.activeIndex > 0
+            state.decided = true
+            if (canSwipeLeft || canSwipeRight) {
+                state.dragging = true
+                host.cancelLongPress()
+                host.parent?.requestDisallowInterceptTouchEvent(true)
+                runCatching {
+                    Launcher.getLauncher(host.context).dragLayer.requestDisallowInterceptTouchEvent(true)
+                }
+                state.dotsLastShownMs = SystemClock.uptimeMillis()
+                host.invalidate()
+                return true
+            }
+        }
+        return false
+    }
+
     @JvmStatic
     fun onInterceptTouchEvent(host: LauncherAppWidgetHostView, ev: MotionEvent): Boolean {
         if (isStackChild(host)) return false
@@ -326,7 +361,6 @@ object ChairliftWidgetStack {
         val total = 1 + state.extraViews.size
         if (total <= 1) return false
 
-        val touchSlop = ViewConfiguration.get(host.context).scaledTouchSlop
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 state.downX = ev.x
@@ -338,32 +372,7 @@ object ChairliftWidgetStack {
             }
             MotionEvent.ACTION_MOVE -> {
                 state.velocityTracker?.addMovement(ev)
-                if (state.dragging) return true
-                if (state.decided) return false
-                val dx = ev.x - state.downX
-                val dy = ev.y - state.downY
-                if (abs(dy) > touchSlop && abs(dy) >= abs(dx)) {
-                    // Vertical scroll belongs to scrollable widget content
-                    state.decided = true
-                    state.dragging = false
-                    return false
-                }
-                if (abs(dx) > touchSlop && abs(dx) > abs(dy) * 1.2f) {
-                    val canSwipeLeft = dx < 0f && state.activeIndex < total - 1
-                    val canSwipeRight = dx > 0f && state.activeIndex > 0
-                    state.decided = true
-                    if (canSwipeLeft || canSwipeRight) {
-                        state.dragging = true
-                        host.cancelLongPress()
-                        host.parent?.requestDisallowInterceptTouchEvent(true)
-                        runCatching {
-                            Launcher.getLauncher(host.context).dragLayer.requestDisallowInterceptTouchEvent(true)
-                        }
-                        state.dotsLastShownMs = SystemClock.uptimeMillis()
-                        host.invalidate()
-                        return true
-                    }
-                }
+                if (tryStartDrag(host, state, ev, total)) return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 state.dragging = false
@@ -379,11 +388,18 @@ object ChairliftWidgetStack {
     fun onTouchEvent(host: LauncherAppWidgetHostView, ev: MotionEvent): Boolean {
         if (isStackChild(host)) return false
         val state = states[host] ?: return false
-        if (!state.dragging) return false
         val total = 1 + state.extraViews.size
         if (total <= 1) {
             state.dragging = false
             return false
+        }
+        if (!state.dragging) {
+            if (ev.actionMasked == MotionEvent.ACTION_MOVE) {
+                state.velocityTracker?.addMovement(ev)
+                if (!tryStartDrag(host, state, ev, total)) return false
+            } else {
+                return false
+            }
         }
 
         when (ev.actionMasked) {
