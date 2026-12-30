@@ -517,7 +517,7 @@ private fun ChairliftSpotlightContent(
     val searchBarShape = RoundedCornerShape(33.dp)
     val density = LocalDensity.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val liveTopPadding = remember(density, openKey, statusBarTop) {
+    val liveTopPadding = remember(density, openKey, statusBarTop, topPaddingDp) {
         val l = ChairliftSpotlightOverlay.activeLauncher?.get()
         val dragLayer = l?.dragLayer
         val ws = l?.workspace
@@ -535,7 +535,7 @@ private fun ChairliftSpotlightContent(
             0
         }
         val measured = if (topPx > 0) with(density) { topPx.toDp() } else statusBarTop + 12.dp
-        maxOf(measured, statusBarTop + 12.dp)
+        maxOf(measured, statusBarTop + 12.dp) + topPaddingDp.dp
     }
     val isDark = isSelectedThemeDark
     val cardAlpha = (opacityPercent / 100f).coerceIn(0.15f, 1f)

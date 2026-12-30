@@ -204,15 +204,10 @@ class PreferenceManager @Inject constructor(
     val chairliftAppLibraryColumnsFolded = IntPref("pref_chairlift_app_library_columns_folded", 2, recreate)
     val chairliftAppLibraryColumnsUnfolded = IntPref("pref_chairlift_app_library_columns_unfolded", 4, recreate)
 
-// Chairlift: Dedicated Spotlight preferences (appearance + search sources)
+// Chairlift: Dedicated Spotlight preferences (appearance)
 val chairliftSpotlightCornerRadius = IntPref("pref_chairlift_spotlight_corner_radius", 24, recreate)
 val chairliftSpotlightOpacity = IntPref("pref_chairlift_spotlight_opacity", 94, recreate)
 val chairliftSpotlightTopPadding = IntPref("pref_chairlift_spotlight_top_padding", 24, recreate)
-val chairliftSpotlightSearchApps = BoolPref("pref_chairlift_spotlight_apps", true, recreate)
-val chairliftSpotlightSearchContacts = BoolPref("pref_chairlift_spotlight_contacts", false, recreate)
-val chairliftSpotlightSearchFiles = BoolPref("pref_chairlift_spotlight_files", false, recreate)
-val chairliftSpotlightSearchShortcuts = BoolPref("pref_chairlift_spotlight_shortcuts", true, recreate)
-val chairliftSpotlightSearchWeb = BoolPref("pref_chairlift_spotlight_web", false, recreate)
     val folderApps = BoolPref("pref_hideFolderApps", true, reloadGrid)
     val hideSingleAppFolders = BoolPref("pref_hideSingleAppFolders", true, reloadGrid)
 
