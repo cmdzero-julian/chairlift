@@ -75,7 +75,6 @@ import com.android.launcher3.Launcher
 import com.android.launcher3.widget.LauncherAppWidgetHostView
 import com.android.launcher3.widget.LauncherAppWidgetProviderInfo
 import com.android.launcher3.widget.WidgetManagerHelper
-import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
@@ -93,7 +92,20 @@ object ChairliftWidgetStack {
     private const val DOTS_FADE_MS = 350L
 
     private val STACK_CHILD_MARKER = Any()
-    private val states = WeakHashMap<LauncherAppWidgetHostView, StackState>()
+    private fun getState(host: LauncherAppWidgetHostView): StackState? =
+        host.mChairliftStackState as? StackState
+
+    private fun getOrCreateState(host: LauncherAppWidgetHostView): StackState =
+        (host.mChairliftStackState as? StackState) ?: StackState().also { host.mChairliftStackState = it }
+
+    @JvmStatic
+    fun onHostDetached(host: LauncherAppWidgetHostView) {
+        val state = getState(host) ?: return
+        state.velocityTracker?.recycle()
+        state.velocityTracker = null
+        state.dragging = false
+        state.decided = false
+    }
 
     private val dotActivePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = AndroidColor.WHITE
@@ -203,7 +215,7 @@ object ChairliftWidgetStack {
         val primaryId = host.appWidgetId
         if (primaryId <= 0) return
         val extraIds = getExtraWidgetIds(host.context, primaryId)
-        val state = states.getOrPut(host) { StackState() }
+        val state = getOrCreateState(host)
         if (extraIds.isEmpty()) {
             clearExtraViews(host, state)
             state.activeIndex = 0
@@ -218,7 +230,7 @@ object ChairliftWidgetStack {
     @JvmStatic
     fun onHostSizeChanged(host: LauncherAppWidgetHostView, widthPx: Int, heightPx: Int) {
         if (isStackChild(host) || widthPx <= 0 || heightPx <= 0) return
-        val state = states[host] ?: return
+        val state = getState(host) ?: return
         if (state.extraViews.isEmpty()) return
         val density = host.resources.displayMetrics.density.coerceAtLeast(1f)
         val widthDp = (widthPx / density).toInt().coerceAtLeast(60)
@@ -231,7 +243,7 @@ object ChairliftWidgetStack {
     @JvmStatic
     fun onPrimaryWidgetUpdated(host: LauncherAppWidgetHostView) {
         if (isStackChild(host)) return
-        val state = states[host] ?: return
+        val state = getState(host) ?: return
         if (state.extraViews.isEmpty()) return
         for ((_, child) in state.extraViews) {
             if (child.parent !== host) {
@@ -405,7 +417,7 @@ object ChairliftWidgetStack {
     @JvmStatic
     fun onInterceptTouchEvent(host: LauncherAppWidgetHostView, ev: MotionEvent): Boolean {
         if (isStackChild(host)) return false
-        val state = states[host] ?: return false
+        val state = getState(host) ?: return false
         val total = 1 + state.extraViews.size
         if (total <= 1) return false
 
@@ -435,7 +447,7 @@ object ChairliftWidgetStack {
     @JvmStatic
     fun onTouchEvent(host: LauncherAppWidgetHostView, ev: MotionEvent): Boolean {
         if (isStackChild(host)) return false
-        val state = states[host] ?: return false
+        val state = getState(host) ?: return false
         val total = 1 + state.extraViews.size
         if (total <= 1) {
             state.dragging = false
@@ -496,7 +508,7 @@ object ChairliftWidgetStack {
     @JvmStatic
     fun drawPageDots(host: LauncherAppWidgetHostView, canvas: Canvas) {
         if (isStackChild(host)) return
-        val state = states[host] ?: return
+        val state = getState(host) ?: return
         val total = 1 + state.extraViews.size
         if (total <= 1) return
 

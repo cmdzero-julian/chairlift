@@ -78,6 +78,7 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
 
     private boolean mIsScrollable;
     private boolean mIsAttachedToWindow;
+    public Object mChairliftStackState;
     private boolean mIsAutoAdvanceRegistered;
     private Runnable mAutoAdvanceRunnable;
 
@@ -289,6 +290,7 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
 
     @Override
     protected void onDetachedFromWindow() {
+        app.lawnchair.chairlift.ChairliftWidgetStack.onHostDetached(this);
         super.onDetachedFromWindow();
 
         // We can't directly use isAttachedToWindow() here, as this is called before the internal
