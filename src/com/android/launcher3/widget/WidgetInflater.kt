@@ -221,6 +221,17 @@ constructor(
                     item.restoreStatus = LauncherAppWidgetInfo.FLAG_ID_NOT_VALID
                     return InflationResult(TYPE_PENDING, isUpdate = true, widgetInfo = fallbackProvider)
                 }
+                val pkgStillInstalled = runCatching {
+                    com.android.launcher3.util.ApplicationInfoWrapper(
+                        context,
+                        item.providerName.packageName,
+                        item.user,
+                    ).isInstalled()
+                }.getOrDefault(false)
+                if (pkgStillInstalled) {
+                    FileLog.w(Launcher.TAG, "Preserving widget whose package is still installed: id=" + item.appWidgetId)
+                    return InflationResult(TYPE_PENDING, isUpdate = false, widgetInfo = null)
+                }
                 FileLog.e(Launcher.TAG, "Removing invalid widget: id=" + item.appWidgetId)
                 return InflationResult(TYPE_DELETE, reason = removalReason)
             }

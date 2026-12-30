@@ -19,8 +19,6 @@ import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import app.lawnchair.BlankActivity
 import app.lawnchair.views.ComposeBottomSheet
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.Launcher
@@ -77,6 +77,7 @@ import com.android.launcher3.widget.LauncherAppWidgetProviderInfo
 import com.android.launcher3.widget.WidgetManagerHelper
 import java.util.WeakHashMap
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /**
  * Horizontal-swipe stackable widgets for Chairlift.
@@ -128,6 +129,17 @@ object ChairliftWidgetStack {
 
     @JvmStatic
     fun getStackCount(context: Context, primaryId: Int): Int = 1 + getExtraWidgetIds(context, primaryId).size
+
+    @JvmStatic
+    fun getAllStackedWidgetIds(context: Context): Set<Int> {
+        val out = mutableSetOf<Int>()
+        for ((key, value) in prefs(context).all) {
+            if (key.startsWith(KEY_PREFIX_IDS) && value is String) {
+                value.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it > 0 }.forEach { out.add(it) }
+            }
+        }
+        return out
+    }
 
     private fun saveExtraWidgetIds(context: Context, primaryId: Int, ids: List<Int>) {
         val clean = ids.filter { it > 0 && it != primaryId }.distinct()
@@ -504,8 +516,7 @@ private fun WidgetStackEditorSheet(
     }
     var pickingWidget by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    var pendingBindId by remember { mutableStateOf(-1) }
-    var pendingBindInfo by remember { mutableStateOf<AppWidgetProviderInfo?>(null) }
+    val scope = rememberCoroutineScope()
 
     fun finishAddingWidget(widgetId: Int, info: AppWidgetProviderInfo) {
         val updated = (extraIds + widgetId).distinct()
@@ -524,20 +535,6 @@ private fun WidgetStackEditorSheet(
         }
         pickingWidget = false
         searchQuery = ""
-    }
-
-    val bindPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        val id = pendingBindId
-        val info = pendingBindInfo
-        pendingBindId = -1
-        pendingBindInfo = null
-        if (result.resultCode == Activity.RESULT_OK && id > 0 && info != null) {
-            finishAddingWidget(id, info)
-        } else if (id > 0) {
-            runCatching { launcher.appWidgetHolder.deleteAppWidgetId(id) }
-        }
     }
 
     fun updateExtras(newExtras: List<Int>) {
@@ -766,18 +763,23 @@ private fun WidgetStackEditorSheet(
                                 if (bound) {
                                     finishAddingWidget(newId, candidate.info)
                                 } else {
-                                    pendingBindId = newId
-                                    pendingBindInfo = candidate.info
                                     val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).apply {
                                         putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, newId)
                                         putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, candidate.info.provider)
                                         putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, candidate.info.profile)
                                     }
-                                    runCatching {
-                                        bindPermissionLauncher.launch(intent)
-                                    }.onFailure {
-                                        runCatching { launcher.appWidgetHolder.deleteAppWidgetId(newId) }
-                                        Toast.makeText(context, "Could not bind widget", Toast.LENGTH_SHORT).show()
+                                    scope.launch {
+                                        val result = runCatching {
+                                            BlankActivity.startBlankActivityForResult(launcher, intent)
+                                        }.getOrNull()
+                                        if (result?.resultCode == Activity.RESULT_OK) {
+                                            finishAddingWidget(newId, candidate.info)
+                                        } else {
+                                            runCatching { launcher.appWidgetHolder.deleteAppWidgetId(newId) }
+                                            if (result == null) {
+                                                Toast.makeText(context, "Could not bind widget", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
                                     }
                                 }
                             },

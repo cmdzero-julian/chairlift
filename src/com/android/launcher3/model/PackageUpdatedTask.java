@@ -185,7 +185,7 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                             .stream().map(it -> it.activityInfo.packageName)
                             .noneMatch(it -> new ApplicationInfoWrapper(context, it, mUser)
                                 .isInstalled());
-                    if (isThemedIconsAvailable) {
+                    if (isThemedIconsAvailable && pm.getThemedIcons().get()) {
                         pm.getThemedIcons().set(false);
                     }
                 }

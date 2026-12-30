@@ -331,6 +331,12 @@ public class DatabaseHelper extends NoLocaleSQLiteHelper implements
             final IntSet validWidgets = IntSet.wrap(LauncherDbUtils.queryIntArray(false, db,
                     Favorites.TABLE_NAME, Favorites.APPWIDGET_ID,
                     "itemType=" + Favorites.ITEM_TYPE_APPWIDGET, null, null));
+            if (validWidgets.isEmpty()) {
+                return;
+            }
+            for (int stackedId : app.lawnchair.chairlift.ChairliftWidgetStack.getAllStackedWidgetIds(mContext)) {
+                validWidgets.add(stackedId);
+            }
             boolean isAnyWidgetRemoved = false;
             for (int widgetId : allWidgets) {
                 if (!validWidgets.contains(widgetId)) {

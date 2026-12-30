@@ -599,14 +599,16 @@ class WorkspaceItemProcessor(
             WidgetInflater.TYPE_PENDING -> {
                 tempPackageKey.update(component.packageName, c.user)
                 val si = installingPkgs[tempPackageKey]
-                val isArchived =
-                    ApplicationInfoWrapper(context, component.packageName, c.user).isArchived()
+                val pkgWrapper = ApplicationInfoWrapper(context, component.packageName, c.user)
+                val isArchived = pkgWrapper.isArchived()
+                val isPkgInstalled = pkgWrapper.isInstalled()
                 if (
                     !c.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_RESTORE_STARTED) &&
                         !isSafeMode &&
                         (si == null) &&
                         (lapi == null) &&
-                        !isArchived
+                        !isArchived &&
+                        !isPkgInstalled
                 ) {
                     // Restore never started
                     c.markDeleted(
