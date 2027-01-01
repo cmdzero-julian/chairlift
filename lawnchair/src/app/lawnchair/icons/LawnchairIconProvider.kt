@@ -17,6 +17,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.ComponentInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageItemInfo
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
@@ -67,6 +68,12 @@ class LawnchairIconProvider @Inject constructor(
 
     private val iconPackProvider = IconPackProvider.INSTANCE.get(context)
     private val overrideRepo = IconOverrideRepository.INSTANCE.get(context)
+
+    init {
+        // Pre-warm active icon pack in background so appfilter.xml is parsed before first icon load
+        iconPackProvider.getIconPack(iconPackPref.get())
+        iconPackProvider.getIconPack(themedIconSourcePref.get())
+    }
 
     private val iconPack
         get() = iconPackProvider.getIconPack(iconPackPref.get())?.apply { loadBlocking() }
@@ -237,7 +244,9 @@ class LawnchairIconProvider @Inject constructor(
         } else {
             ""
         }
+        val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         return "$base|lc:" +
+            "nm=$nightMode," +
             "ip=${iconPackPref.get()}," +
             "tip=${themedIconSourcePref.get()}," +
             "ti=${prefs.themedIcons.get()}," +
@@ -334,11 +343,15 @@ class LawnchairIconProvider @Inject constructor(
         private val themedIconPackPref = PreferenceManager.getInstance(context).themedIconPackPackage
 
         private val subscription = iconPackPref.subscribeChanges {
-            updateIconStateIfNeeded()
+            iconPackProvider.getIconPack(iconPackPref.get())
+            iconState = themeManager.iconState
+            updateSystemState()
             recreateCalendarAndClockChangeReceiver()
         }
         private val themedIconSubscription = themedIconPackPref.subscribeChanges {
-            updateIconStateIfNeeded()
+            iconPackProvider.getIconPack(themedIconPackPref.get())
+            iconState = themeManager.iconState
+            updateSystemState()
         }
 
         private fun updateIconStateIfNeeded() {

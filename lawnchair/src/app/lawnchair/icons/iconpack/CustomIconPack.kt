@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.content.res.XmlResourceParser
 import android.graphics.drawable.Drawable
@@ -17,6 +18,7 @@ import app.lawnchair.icons.picker.IconPickerItem
 import app.lawnchair.icons.picker.IconType
 import com.android.launcher3.R
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -28,12 +30,41 @@ import org.xmlpull.v1.XmlPullParserFactory
 class CustomIconPack(context: Context, packPackageName: String) : IconPack(context, packPackageName) {
 
     private val packResources = context.packageManager.getResourcesForApplication(packPackageName)
+    private val packAppContext: Context? = runCatching {
+        context.createPackageContext(packPackageName, 0)
+    }.getOrNull()
+    @Volatile
+    private var themedNightMode: Int = -1
+    @Volatile
+    private var themedPackResources: Resources = packResources
+
     private val componentMap = mutableMapOf<ComponentName, IconEntry>()
     private val calendarMap = mutableMapOf<ComponentName, IconEntry>()
     private val clockMap = mutableMapOf<ComponentName, IconEntry>()
     private val clockMetas = mutableMapOf<IconEntry, ClockMetadata>()
 
-    private val idCache = mutableMapOf<String, Int>()
+    private val idCache = ConcurrentHashMap<String, Int>()
+
+    private fun getActiveResources(): Resources {
+        val currentNight = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (themedNightMode == currentNight) {
+            return themedPackResources
+        }
+        val pkgCtx = packAppContext
+        val updated = if (pkgCtx != null) {
+            runCatching {
+                val cfg = Configuration(pkgCtx.resources.configuration).apply {
+                    uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or currentNight
+                }
+                pkgCtx.createConfigurationContext(cfg).resources
+            }.getOrDefault(packResources)
+        } else {
+            packResources
+        }
+        themedPackResources = updated
+        themedNightMode = currentNight
+        return updated
+    }
 
     override val label = context.packageManager.let { pm ->
         pm.getApplicationInfo(packPackageName, 0).loadLabel(pm).toString()
@@ -53,10 +84,11 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
     override fun getIcon(iconEntry: IconEntry, iconDpi: Int): Drawable? {
         val id = getDrawableId(iconEntry.name)
         if (id == 0) return null
+        val res = getActiveResources()
         return try {
             ExtendedBitmapDrawable.wrap(
-                packResources,
-                packResources.getDrawableForDensity(id, iconDpi, null),
+                res,
+                res.getDrawableForDensity(id, iconDpi, null),
                 true,
             )
         } catch (_: Resources.NotFoundException) {

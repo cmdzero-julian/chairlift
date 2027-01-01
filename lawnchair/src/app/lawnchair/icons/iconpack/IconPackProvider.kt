@@ -14,6 +14,7 @@ import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.icons.ClockDrawableWrapper
 import com.android.launcher3.util.DaggerSingletonObject
 import com.android.launcher3.util.SafeCloseable
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 @LauncherAppSingleton
@@ -21,7 +22,7 @@ class IconPackProvider @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : SafeCloseable {
 
-    private val iconPacks = mutableMapOf<String, IconPack?>()
+    private val iconPacks = ConcurrentHashMap<String, IconPack>()
 
     fun getIconPackOrSystem(packageName: String): IconPack? {
         if (packageName.isEmpty()) return SystemIconPack(context, packageName)
@@ -32,12 +33,12 @@ class IconPackProvider @Inject constructor(
         if (packageName.isEmpty()) {
             return null
         }
-        return iconPacks.getOrPut(packageName) {
-            try {
-                CustomIconPack(context, packageName)
-            } catch (_: PackageManager.NameNotFoundException) {
-                null
-            }
+        iconPacks[packageName]?.let { return it }
+        return try {
+            val created = CustomIconPack(context, packageName)
+            iconPacks.putIfAbsent(packageName, created) ?: created
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
         }
     }
 

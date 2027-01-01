@@ -1,6 +1,7 @@
 package app.lawnchair.icons
 
 import android.content.Context
+import android.content.res.Configuration
 import android.util.Log
 import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.PathShapeDelegate
@@ -48,6 +49,8 @@ constructor(
     lifecycle,
 ) {
     private val statePrefs1 = listOf(
+        prefs1.iconPackPackage,
+        prefs1.themedIconPackPackage,
         prefs1.wrapAdaptiveIcons,
         prefs1.transparentIconBackground,
         prefs1.shadowBGIcons,
@@ -157,7 +160,8 @@ constructor(
             } else {
                 ""
             }
-        val combinedKey = "$appShapeKey:$folderShapeKey:$themedColorsKey"
+        val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val combinedKey = "$appShapeKey:$folderShapeKey:$themedColorsKey:nm=$nightMode"
 
         val appShape =
             if (oldState != null && (oldState.iconShape as? PathShapeDelegate)?.iconShape == currentAppShape) {
