@@ -389,14 +389,16 @@ object ChairliftSpotlightOverlay {
             setViewTreeLifecycleOwner(launcher)
             setViewTreeSavedStateRegistryOwner(launcher)
             setContent {
-                ChairliftSpotlightContent(
-                    openKey = openVersion.intValue,
-                    focusKey = focusVersion.intValue,
-                    cornerRadiusDp = cornerRadiusState.intValue,
-                    opacityPercent = opacityState.intValue,
-                    topPaddingDp = topPaddingState.intValue,
-                    onDismiss = { dismiss(launcher) },
-                )
+                app.lawnchair.ui.theme.LawnchairTheme {
+                    ChairliftSpotlightContent(
+                        openKey = openVersion.intValue,
+                        focusKey = focusVersion.intValue,
+                        cornerRadiusDp = cornerRadiusState.intValue,
+                        opacityPercent = opacityState.intValue,
+                        topPaddingDp = topPaddingState.intValue,
+                        onDismiss = { dismiss(launcher) },
+                    )
+                }
             }
         }
         container.addView(
@@ -684,14 +686,14 @@ private fun ChairliftSpotlightContent(
                 if (query.isEmpty()) {
                     Text(
                         text = "Search",
-                        style = TextStyle(color = mutedTextColor, fontSize = 18.sp),
+                        style = TextStyle(color = mutedTextColor, fontSize = 18.sp, fontFamily = MaterialTheme.typography.bodyLarge.fontFamily),
                     )
                 }
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = primaryTextColor, fontSize = 18.sp),
+                    textStyle = TextStyle(color = primaryTextColor, fontSize = 18.sp, fontFamily = MaterialTheme.typography.bodyLarge.fontFamily),
                     cursorBrush = SolidColor(primaryTextColor),
                     modifier = Modifier
                         .fillMaxWidth()

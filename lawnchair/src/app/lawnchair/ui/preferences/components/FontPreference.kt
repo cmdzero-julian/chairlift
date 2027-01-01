@@ -1,9 +1,14 @@
 package app.lawnchair.ui.preferences.components
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import app.lawnchair.preferences.BasePreferenceManager
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.ui.preferences.LocalNavController
@@ -17,6 +22,7 @@ fun FontPreference(
     fontPref: BasePreferenceManager.FontPref,
     label: String,
     modifier: Modifier = Modifier,
+    summary: String? = null,
 ) {
     val navController = LocalNavController.current
     val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
@@ -26,10 +32,20 @@ fun FontPreference(
         modifier = modifier,
         description = {
             val font = fontPref.getAdapter().state.value
-            Text(
-                text = font.fullDisplayName,
-                fontFamily = font.composeFontFamily,
-            )
+            Column {
+                Text(
+                    text = font.fullDisplayName,
+                    fontFamily = font.composeFontFamily,
+                )
+                if (!summary.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         },
         onClick = {
             mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)

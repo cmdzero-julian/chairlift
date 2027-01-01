@@ -18,6 +18,7 @@ package app.lawnchair.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.unit.sp
+import app.lawnchair.preferences.observeAsState
 
 private val base = Typography()
 
@@ -53,3 +54,76 @@ val Typography = Typography(
     labelMediumEmphasized = base.labelMediumEmphasized.copy(fontFamily = GoogleSansFlex.Label.Emphasized.Medium),
     labelSmallEmphasized = base.labelSmallEmphasized.copy(fontFamily = GoogleSansFlex.Label.Emphasized.Small),
 )
+
+@androidx.compose.runtime.Composable
+fun rememberCustomTypography(): Typography {
+    if (androidx.compose.ui.platform.LocalInspectionMode.current) return Typography
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = app.lawnchair.preferences.preferenceManager()
+    val fontCache = androidx.compose.runtime.remember(context) {
+        app.lawnchair.font.FontCache.INSTANCE.get(context)
+    }
+
+    val workspaceFont = prefs.fontWorkspace.observeAsState().value
+    val headingFont = prefs.fontHeading.observeAsState().value
+    val headingMediumFont = prefs.fontHeadingMedium.observeAsState().value
+    val bodyFont = prefs.fontBody.observeAsState().value
+    val bodyMediumFont = prefs.fontBodyMedium.observeAsState().value
+
+    return androidx.compose.runtime.remember(
+        workspaceFont,
+        headingFont,
+        headingMediumFont,
+        bodyFont,
+        bodyMediumFont,
+    ) {
+        val labelFamily = workspaceFont.takeIf { it != fontCache.uiText }?.composeFontFamily
+        val headingFamily = headingFont.takeIf { it != fontCache.uiRegular }?.composeFontFamily
+        val headingMediumFamily = headingMediumFont.takeIf { it != fontCache.uiMedium }?.composeFontFamily
+        val bodyFamily = bodyFont.takeIf { it != fontCache.uiText }?.composeFontFamily
+        val bodyMediumFamily = bodyMediumFont.takeIf { it != fontCache.uiTextMedium }?.composeFontFamily
+
+        if (labelFamily == null &&
+            headingFamily == null &&
+            headingMediumFamily == null &&
+            bodyFamily == null &&
+            bodyMediumFamily == null
+        ) {
+            Typography
+        } else {
+            Typography(
+                displayLarge = Typography.displayLarge.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                displayMedium = Typography.displayMedium.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                displaySmall = Typography.displaySmall.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                headlineLarge = Typography.headlineLarge.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                headlineMedium = Typography.headlineMedium.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                headlineSmall = Typography.headlineSmall.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                titleLarge = Typography.titleLarge.let { if (headingMediumFamily != null) it.copy(fontFamily = headingMediumFamily) else it },
+                titleMedium = Typography.titleMedium.let { if (headingMediumFamily != null) it.copy(fontFamily = headingMediumFamily) else it },
+                titleSmall = Typography.titleSmall.let { if (headingMediumFamily != null) it.copy(fontFamily = headingMediumFamily) else it },
+                bodyLarge = Typography.bodyLarge.let { if (bodyFamily != null) it.copy(fontFamily = bodyFamily) else it },
+                bodyMedium = Typography.bodyMedium.let { if (bodyMediumFamily != null) it.copy(fontFamily = bodyMediumFamily) else it },
+                bodySmall = Typography.bodySmall.let { if (bodyFamily != null) it.copy(fontFamily = bodyFamily) else it },
+                labelLarge = Typography.labelLarge.let { if (labelFamily != null) it.copy(fontFamily = labelFamily) else it },
+                labelMedium = Typography.labelMedium.let { if (labelFamily != null) it.copy(fontFamily = labelFamily) else it },
+                labelSmall = Typography.labelSmall.let { if (labelFamily != null) it.copy(fontFamily = labelFamily) else it },
+                displayLargeEmphasized = Typography.displayLargeEmphasized.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                displayMediumEmphasized = Typography.displayMediumEmphasized.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                displaySmallEmphasized = Typography.displaySmallEmphasized.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                headlineLargeEmphasized = Typography.headlineLargeEmphasized.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                headlineMediumEmphasized = Typography.headlineMediumEmphasized.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                headlineSmallEmphasized = Typography.headlineSmallEmphasized.let { if (headingFamily != null) it.copy(fontFamily = headingFamily) else it },
+                titleLargeEmphasized = Typography.titleLargeEmphasized.let { if (headingMediumFamily != null) it.copy(fontFamily = headingMediumFamily) else it },
+                titleMediumEmphasized = Typography.titleMediumEmphasized.let { if (headingMediumFamily != null) it.copy(fontFamily = headingMediumFamily) else it },
+                titleSmallEmphasized = Typography.titleSmallEmphasized.let { if (headingMediumFamily != null) it.copy(fontFamily = headingMediumFamily) else it },
+                bodyLargeEmphasized = Typography.bodyLargeEmphasized.let { if (bodyFamily != null) it.copy(fontFamily = bodyFamily) else it },
+                bodyMediumEmphasized = Typography.bodyMediumEmphasized.let { if (bodyMediumFamily != null) it.copy(fontFamily = bodyMediumFamily) else it },
+                bodySmallEmphasized = Typography.bodySmallEmphasized.let { if (bodyFamily != null) it.copy(fontFamily = bodyFamily) else it },
+                labelLargeEmphasized = Typography.labelLargeEmphasized.let { if (labelFamily != null) it.copy(fontFamily = labelFamily) else it },
+                labelMediumEmphasized = Typography.labelMediumEmphasized.let { if (labelFamily != null) it.copy(fontFamily = labelFamily) else it },
+                labelSmallEmphasized = Typography.labelSmallEmphasized.let { if (labelFamily != null) it.copy(fontFamily = labelFamily) else it },
+            )
+        }
+    }
+}

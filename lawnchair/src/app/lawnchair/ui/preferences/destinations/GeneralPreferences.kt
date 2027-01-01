@@ -107,29 +107,35 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 description = stringResource(id = R.string.live_information_description),
             )
         }
-        ExpandAndShrink(visible = prefs2.enableFontSelection.asState().value) {
-            PreferenceGroup(heading = stringResource(id = R.string.font_label)) {
-                FontPreference(
-                    fontPref = prefs.fontWorkspace,
-                    label = stringResource(R.string.fontWorkspace),
-                )
-                FontPreference(
-                    fontPref = prefs.fontHeading,
-                    label = stringResource(R.string.fontHeading),
-                )
-                FontPreference(
-                    fontPref = prefs.fontHeadingMedium,
-                    label = stringResource(R.string.fontHeadingMedium),
-                )
-                FontPreference(
-                    fontPref = prefs.fontBody,
-                    label = stringResource(R.string.fontBody),
-                )
-                FontPreference(
-                    fontPref = prefs.fontBodyMedium,
-                    label = stringResource(R.string.fontBodyMedium),
-                )
-            }
+        PreferenceGroup(
+            heading = stringResource(id = R.string.font_label),
+            description = stringResource(id = R.string.font_section_description),
+        ) {
+            FontPreference(
+                fontPref = prefs.fontWorkspace,
+                label = stringResource(R.string.fontWorkspace),
+                summary = stringResource(R.string.fontWorkspace_description),
+            )
+            FontPreference(
+                fontPref = prefs.fontHeading,
+                label = stringResource(R.string.fontHeading),
+                summary = stringResource(R.string.fontHeading_description),
+            )
+            FontPreference(
+                fontPref = prefs.fontHeadingMedium,
+                label = stringResource(R.string.fontHeadingMedium),
+                summary = stringResource(R.string.fontHeadingMedium_description),
+            )
+            FontPreference(
+                fontPref = prefs.fontBody,
+                label = stringResource(R.string.fontBody),
+                summary = stringResource(R.string.fontBody_description),
+            )
+            FontPreference(
+                fontPref = prefs.fontBodyMedium,
+                label = stringResource(R.string.fontBodyMedium),
+                summary = stringResource(R.string.fontBodyMedium_description),
+            )
         }
 
         PreferenceGroup(

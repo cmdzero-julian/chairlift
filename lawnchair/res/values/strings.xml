@@ -437,12 +437,18 @@
 
     <string name="pref_fonts_missing_font">Font not found</string>
 
-    <string name="font_label">Font (experimental)</string>
-    <string name="fontWorkspace">General</string>
+    <string name="font_label">Fonts</string>
+    <string name="font_section_description">Controls fonts across the entire launcher—home screen, folders, App Library, Spotlight, menus, and Settings. You can also import custom OTF/TTF files inside any slot.</string>
+    <string name="fontWorkspace">App &amp; Icon Labels</string>
+    <string name="fontWorkspace_description">Home screen icons, dock, folder icons, App Library icon labels, and small badges</string>
     <string name="fontHeading">Headings</string>
+    <string name="fontHeading_description">Screen titles, Spotlight headers, Smartspace, and large display text</string>
     <string name="fontHeadingMedium">Headings (medium)</string>
+    <string name="fontHeadingMedium_description">App Library categories, folder names, section headers, and buttons</string>
     <string name="fontBody">Body</string>
+    <string name="fontBody_description">Spotlight search bar &amp; results, Settings descriptions, and general text</string>
     <string name="fontBodyMedium">Body (medium)</string>
+    <string name="fontBodyMedium_description">Settings labels, popup menus, and emphasized body text</string>
 
     <string name="font_variant_italic">Italic</string>
     <string name="font_weight_thin">Thin</string>

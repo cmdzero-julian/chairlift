@@ -271,7 +271,7 @@ class FontCache @Inject constructor(
             actualName
         }
 
-        override val composeFontFamily = FontFamily(typeface!!)
+        override val composeFontFamily = typeface?.let { FontFamily(it) } ?: FontFamily.Default
 
         fun delete() = file.delete()
 

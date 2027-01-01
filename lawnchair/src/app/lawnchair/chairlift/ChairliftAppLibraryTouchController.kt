@@ -233,16 +233,18 @@ class ChairliftAppLibraryTouchController(
             setViewTreeLifecycleOwner(launcher)
             setViewTreeSavedStateRegistryOwner(launcher)
             setContent {
-                ChairliftAppLibrary(
-                    apps = cachedApps.value,
-                    style = cachedStyle.value,
-                    onLaunchApp = { app ->
-                        animatePanel(open = false)
-                        app.intent?.let { intent ->
-                            runCatching { launcher.startActivitySafely(panelContainer, intent, app) }
-                        }
-                    },
-                )
+                app.lawnchair.ui.theme.LawnchairTheme {
+                    ChairliftAppLibrary(
+                        apps = cachedApps.value,
+                        style = cachedStyle.value,
+                        onLaunchApp = { app ->
+                            animatePanel(open = false)
+                            app.intent?.let { intent ->
+                                runCatching { launcher.startActivitySafely(panelContainer, intent, app) }
+                            }
+                        },
+                    )
+                }
             }
         }
         container.addView(

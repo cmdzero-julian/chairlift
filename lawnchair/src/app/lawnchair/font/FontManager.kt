@@ -37,13 +37,32 @@ class FontManager @Inject constructor(
 
         val prefs = PreferenceManager.getInstance(context)
         return mapOf(
-            R.id.font_base_icon to FontSpec(prefs.fontWorkspace, sansSerif),
-            R.id.font_button to FontSpec(prefs.fontHeadingMedium, sansSerifMedium),
-            R.id.font_heading to FontSpec(prefs.fontHeading, sansSerif),
-            R.id.font_heading_medium to FontSpec(prefs.fontHeadingMedium, sansSerif),
-            R.id.font_body to FontSpec(prefs.fontBody, sansSerif),
-            R.id.font_body_medium to FontSpec(prefs.fontBodyMedium, sansSerif),
+            R.id.font_base_icon to FontSpec(prefs.fontWorkspace, sansSerif, fontCache.uiText),
+            R.id.font_button to FontSpec(prefs.fontHeadingMedium, sansSerifMedium, fontCache.uiMedium),
+            R.id.font_heading to FontSpec(prefs.fontHeading, sansSerif, fontCache.uiRegular),
+            R.id.font_heading_medium to FontSpec(prefs.fontHeadingMedium, sansSerif, fontCache.uiMedium),
+            R.id.font_body to FontSpec(prefs.fontBody, sansSerif, fontCache.uiText),
+            R.id.font_body_medium to FontSpec(prefs.fontBodyMedium, sansSerif, fontCache.uiTextMedium),
         )
+    }
+
+    private fun isCustomized(@IdRes type: Int): Boolean {
+        val spec = specMap[type] ?: return false
+        return spec.font != spec.defaultFont
+    }
+
+    @IdRes
+    private fun fontTypeForVariableFamily(fontFamily: String?): Int {
+        if (fontFamily == null || !fontFamily.startsWith("variable-")) return -1
+        val role = fontFamily.removePrefix("variable-")
+        return when {
+            role.startsWith("display-") || role.startsWith("headline-") -> R.id.font_heading
+            role.startsWith("title-") -> R.id.font_heading_medium
+            role.startsWith("body-medium") -> R.id.font_body_medium
+            role.startsWith("body-") -> R.id.font_body
+            role.startsWith("label-") -> R.id.font_base_icon
+            else -> -1
+        }
     }
 
     fun overrideFont(textView: TextView, attrs: AttributeSet?) {
@@ -81,6 +100,17 @@ class FontManager @Inject constructor(
                 }
             }
 
+            if (fontType != -1 && isCustomized(fontType)) {
+                setCustomFont(textView, fontType, fontWeight)
+                return
+            }
+
+            val mappedVariableType = fontTypeForVariableFamily(fontFamily)
+            if (mappedVariableType != -1 && isCustomized(mappedVariableType)) {
+                setCustomFont(textView, mappedVariableType, fontWeight)
+                return
+            }
+
             val gsfAxes = GoogleSansFlexVariableFont.axesFor(fontFamily)
             if (gsfAxes != null) {
                 val font = variableFonts.getOrPut(fontFamily!!) {
@@ -92,6 +122,12 @@ class FontManager @Inject constructor(
 
             if (fontType != -1) {
                 setCustomFont(textView, fontType, fontWeight)
+                return
+            }
+
+            val fallbackType = if (textView is android.widget.Button) R.id.font_button else R.id.font_body
+            if (isCustomized(fallbackType)) {
+                setCustomFont(textView, fallbackType, fontWeight)
             }
         } catch (_: Exception) {
         }
@@ -117,8 +153,16 @@ class FontManager @Inject constructor(
         TODO("Not yet implemented")
     }
 
-    class FontSpec(val loader: () -> FontCache.Font, val fallback: Typeface) {
-        constructor(pref: BasePreferenceManager.FontPref, fallback: Typeface) : this(pref::get, fallback)
+    class FontSpec(
+        val loader: () -> FontCache.Font,
+        val fallback: Typeface,
+        val defaultFont: FontCache.Font,
+    ) {
+        constructor(
+            pref: BasePreferenceManager.FontPref,
+            fallback: Typeface,
+            defaultFont: FontCache.Font,
+        ) : this(pref::get, fallback, defaultFont)
 
         val font get() = loader()
     }
