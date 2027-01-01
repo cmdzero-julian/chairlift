@@ -3874,6 +3874,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 ItemInfo info = (ItemInfo) child.getTag();
 
                 if (matcher.test(info)) {
+                    if (info instanceof LauncherAppWidgetInfo lawi) {
+                        app.lawnchair.chairlift.ChairliftWidgetAudit.record(
+                                mLauncher,
+                                "UI_REMOVE_MATCHER id=" + lawi.appWidgetId
+                                        + " pkg=" + (lawi.providerName != null ? lawi.providerName.getPackageName() : "null")
+                                        + " persist=" + persistChanges);
+                    }
                     layout.removeViewInLayout(child);
                     if (child instanceof DropTarget) {
                         mDragController.removeDropTarget((DropTarget) child);

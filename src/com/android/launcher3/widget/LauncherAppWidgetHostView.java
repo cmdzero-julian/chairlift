@@ -244,7 +244,10 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
     public void endDeferringUpdates() {
         mDeferUpdatesUntilMillis = 0;
         if (mReapplyOnResumeUpdates) {
-            updateAppWidget(mLastRemoteViews);
+            mReapplyOnResumeUpdates = false;
+            if (mLastRemoteViews != null) {
+                updateAppWidget(mLastRemoteViews);
+            }
         }
     }
 

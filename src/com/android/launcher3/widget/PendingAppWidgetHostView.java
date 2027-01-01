@@ -220,6 +220,10 @@ public class PendingAppWidgetHostView extends LauncherAppWidgetHostView
         super.onAttachedToWindow();
 
         mOnDetachCleanup.executeAllAndClear();
+        if (mIsDeferredWidget && mWidgetHolder.isListening()) {
+            MAIN_EXECUTOR.getHandler().post(this::reInflate);
+            return;
+        }
         if ((mAppwidget != null)
                 && !mInfo.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_ID_NOT_VALID)
                 && mInfo.restoreStatus != LauncherAppWidgetInfo.RESTORE_COMPLETED) {

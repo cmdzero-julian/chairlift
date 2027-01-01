@@ -138,7 +138,9 @@ public class LauncherWidgetHolder {
                 mWidgetHost.startListening();
             } catch (Exception e) {
                 if (!Utilities.isBinderSizeError(e)) {
-                    Log.e(TAG, "RuntimeException 1");
+                    Log.e(TAG, "RuntimeException 1", e);
+                    app.lawnchair.chairlift.ChairliftWidgetAudit.record(
+                            mContext, "START_LISTENING_ERR " + e.getClass().getSimpleName() + ": " + e.getMessage());
                     return;
                 }
                 // We're willing to let this slide. The exception is being caused by the list of
